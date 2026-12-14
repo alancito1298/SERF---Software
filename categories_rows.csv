@@ -1,0 +1,4 @@
+id,venue_id,name_i18n,sort_order,active
+94e84434-62d9-4e98-86df-16310c75a268,e723d840-5523-4a8d-b01e-4cac2aed6f4c,"{""en"":""Food"",""es"":""Comida"",""gl"":""Comida""}",2,true
+aa391b50-0a53-4fe7-b111-844f1afae280,e723d840-5523-4a8d-b01e-4cac2aed6f4c,"{""en"":""Drinks"",""es"":""Bebidas"",""gl"":""Bebidas""}",1,true
+b9be7832-6881-4b34-b550-35c0c8589ec2,3acde810-3bd5-453a-94db-a50b677bc939,"{""es"":""Comida""}",1,true

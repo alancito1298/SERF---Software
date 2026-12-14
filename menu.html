@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menú</title>
+<style>
+:root{--p:#1f6feb;--onp:#fff;--bg:#fff;--fg:#1c1b1a;--mut:color-mix(in srgb,var(--fg) 62%,var(--bg));--line:color-mix(in srgb,var(--fg) 14%,var(--bg));--card:color-mix(in srgb,var(--fg) 6%,var(--bg))}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:12px}
+input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;margin:4px 0 10px;background:var(--card);color:var(--fg)}
+label.f{display:block;font-weight:600}
+.rbtn{background:var(--card);color:var(--fg);padding:7px 10px;border:1px solid var(--line)}
+header.cover{position:relative;min-height:150px;align-items:flex-end;background-size:cover;background-position:center;color:#fff;border-bottom:0}
+header.cover small{color:rgba(255,255,255,.85)}
+.alg{font-size:.8rem;margin-top:3px}
+.alg.tr{color:var(--mut)}
+.algnote{background:var(--card);padding:10px 12px;border-radius:10px;font-size:.88rem;margin:14px 0 0}
+.dish{width:84px;height:84px;object-fit:cover;border-radius:12px;flex:none}
+.logo{height:40px;width:auto;max-width:120px;object-fit:contain;border-radius:6px}
+header h1{font-size:1.15rem;margin:0;flex:1;line-height:1.2}
+header small{display:block;color:var(--mut);font-weight:400;font-size:.8rem}
+select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+main{max-width:640px;margin:0 auto;padding:0 16px}
+h2{font-size:1.3rem;margin:28px 0 8px;padding-bottom:6px;border-bottom:2px solid var(--p)}
+.item{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}
+.item.off{opacity:.5}
+.info{flex:1}.info b{display:block}.info span{color:var(--mut);font-size:.9rem}
+.price{font-weight:600;white-space:nowrap}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px}
+.add{background:var(--p);color:var(--onp);width:38px;height:38px;font-size:1.4rem;line-height:1;flex:none}
+.add:focus-visible,.cta:focus-visible,select:focus-visible,.q button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.cta{display:flex;justify-content:space-between;width:100%;max-width:640px;margin:0 auto;background:var(--p);color:var(--onp);padding:14px 18px;font-weight:600}
+.cta:disabled{opacity:.6}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 12px}
+.line{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.line .n{flex:1}
+.q{display:flex;align-items:center;gap:8px}
+.q button{width:32px;height:32px;background:var(--card);color:var(--fg);font-size:1.1rem}
+textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;margin:12px 0;background:var(--card);color:var(--fg)}
+label.pay{display:block;padding:8px 0}
+.tot{display:flex;justify-content:space-between;font-weight:700;font-size:1.1rem;margin:12px 0}
+.msg{padding:40px 16px;text-align:center;color:var(--mut)}
+.state{font-size:1.4rem;font-weight:700;margin:12px 0}
+</style>
+</head>
+<body>
+<div id="app"><p class="msg">…</p></div>
+<script src="supabase-2.45.4.js"></script>
+<script src="config.js"></script>
+<script src="allergens.js"></script>
+<script>
+// La URL y la clave pública de Supabase están en config.js
+
+const T = {
+  es:{payErr:'No se pudo abrir el pago con tarjeta. Inténtalo de nuevo o elige efectivo.',payRetry:'Pagar ahora',stAwait:'Esperando el pago',contains:'Contiene:',traces:'Puede contener trazas de:',algAsk:'Alérgenos: consulta al personal',algNone:'Sin alérgenos declarados',algNote:'Si tienes alguna alergia o intolerancia, díselo siempre al personal antes de pedir.',priv:'Privacidad y protección de datos',book:'Reservar',resTitle:'Reservar mesa',name:'Nombre',phone:'Teléfono',guests:'Personas',date:'Fecha',time:'Hora',resNotes:'Notas (opcional)',resSend:'Enviar reserva',resFill:'Completa nombre, teléfono, fecha y hora.',resOk:'Reserva enviada',resOkTxt:'El local la confirmará llamando al teléfono que has indicado.',close:'Cerrar',add:'Añadir',soldOut:'Agotado',cart:'Ver pedido',your:'Tu pedido',notes:'Notas para la cocina (opcional)',pay:'Forma de pago',cash:'Efectivo (pago en el local)',card:'Tarjeta',send:'Enviar pedido',sending:'Enviando…',table:'Mesa',total:'Total',sent:'Pedido enviado',another:'Hacer otro pedido',noTable:'Escanea el QR de tu mesa para pedir desde el móvil.',st:{new:'Recibido',preparing:'En preparación',ready:'Listo',served:'Servido',cancelled:'Cancelado'},none:'Este local aún no tiene productos.'},
+  en:{payErr:'The card payment could not be opened. Try again or choose cash.',payRetry:'Pay now',stAwait:'Waiting for payment',contains:'Contains:',traces:'May contain traces of:',algAsk:'Allergens: ask the staff',algNone:'No allergens declared',algNote:'If you have any allergy or intolerance, always tell the staff before ordering.',priv:'Privacy and data protection',book:'Book a table',resTitle:'Book a table',name:'Name',phone:'Phone',guests:'Guests',date:'Date',time:'Time',resNotes:'Notes (optional)',resSend:'Send booking',resFill:'Please fill in name, phone, date and time.',resOk:'Booking sent',resOkTxt:'The venue will confirm by calling the phone number you gave.',close:'Close',add:'Add',soldOut:'Sold out',cart:'View order',your:'Your order',notes:'Notes for the kitchen (optional)',pay:'Payment',cash:'Cash (pay at the venue)',card:'Card',send:'Send order',sending:'Sending…',table:'Table',total:'Total',sent:'Order sent',another:'New order',noTable:'Scan the QR code on your table to order from your phone.',st:{new:'Received',preparing:'Being prepared',ready:'Ready',served:'Served',cancelled:'Cancelled'},none:'This venue has no products yet.'},
+  gl:{payErr:'Non se puido abrir o pagamento con tarxeta. Téntao de novo ou escolle efectivo.',payRetry:'Pagar agora',stAwait:'Esperando o pagamento',contains:'Contén:',traces:'Pode conter trazas de:',algAsk:'Alérxenos: consulta ao persoal',algNone:'Sen alérxenos declarados',algNote:'Se tes algunha alerxia ou intolerancia, dillo sempre ao persoal antes de pedir.',priv:'Privacidade e protección de datos',book:'Reservar',resTitle:'Reservar mesa',name:'Nome',phone:'Teléfono',guests:'Persoas',date:'Data',time:'Hora',resNotes:'Notas (opcional)',resSend:'Enviar reserva',resFill:'Completa nome, teléfono, data e hora.',resOk:'Reserva enviada',resOkTxt:'O local confirmarao chamando ao teléfono que indicaches.',close:'Pechar',add:'Engadir',soldOut:'Esgotado',cart:'Ver pedido',your:'O teu pedido',notes:'Notas para a cociña (opcional)',pay:'Forma de pagamento',cash:'Efectivo (pago no local)',card:'Tarxeta',send:'Enviar pedido',sending:'Enviando…',table:'Mesa',total:'Total',sent:'Pedido enviado',another:'Facer outro pedido',noTable:'Escanea o QR da túa mesa para pedir desde o móbil.',st:{new:'Recibido',preparing:'En preparación',ready:'Listo',served:'Servido',cancelled:'Cancelado'},none:'Este local aínda non ten produtos.'},
+  it:{payErr:'Impossibile aprire il pagamento con carta. Riprova o scegli i contanti.',payRetry:'Paga ora',stAwait:'In attesa del pagamento',contains:'Contiene:',traces:'Può contenere tracce di:',algAsk:'Allergeni: chiedi al personale',algNone:'Nessun allergene dichiarato',algNote:'In caso di allergie o intolleranze, informa sempre il personale prima di ordinare.',priv:'Privacy e protezione dei dati',book:'Prenota',resTitle:'Prenota un tavolo',name:'Nome',phone:'Telefono',guests:'Persone',date:'Data',time:'Ora',resNotes:'Note (facoltative)',resSend:'Invia prenotazione',resFill:'Inserisci nome, telefono, data e ora.',resOk:'Prenotazione inviata',resOkTxt:'Il locale la confermerà chiamando il numero che hai indicato.',close:'Chiudi',add:'Aggiungi',soldOut:'Esaurito',cart:'Vedi ordine',your:'Il tuo ordine',notes:'Note per la cucina (facoltative)',pay:'Pagamento',cash:'Contanti (paghi al locale)',card:'Carta',send:'Invia ordine',sending:'Invio…',table:'Tavolo',total:'Totale',sent:'Ordine inviato',another:'Nuovo ordine',noTable:'Inquadra il QR code sul tuo tavolo per ordinare dal telefono.',st:{new:'Ricevuto',preparing:'In preparazione',ready:'Pronto',served:'Servito',cancelled:'Annullato'},none:'Questo locale non ha ancora prodotti.'},
+  fr:{payErr:'Impossible d’ouvrir le paiement par carte. Réessayez ou choisissez espèces.',payRetry:'Payer maintenant',stAwait:'En attente du paiement',contains:'Contient :',traces:'Peut contenir des traces de :',algAsk:'Allergènes : demandez au personnel',algNone:'Aucun allergène déclaré',algNote:'En cas d’allergie ou d’intolérance, informez toujours le personnel avant de commander.',priv:'Confidentialité et protection des données',book:'Réserver',resTitle:'Réserver une table',name:'Nom',phone:'Téléphone',guests:'Personnes',date:'Date',time:'Heure',resNotes:'Notes (facultatif)',resSend:'Envoyer la réservation',resFill:'Renseignez le nom, le téléphone, la date et l’heure.',resOk:'Réservation envoyée',resOkTxt:'L’établissement la confirmera en appelant le numéro indiqué.',close:'Fermer',add:'Ajouter',soldOut:'Épuisé',cart:'Voir la commande',your:'Votre commande',notes:'Notes pour la cuisine (facultatif)',pay:'Paiement',cash:'Espèces (paiement sur place)',card:'Carte',send:'Envoyer la commande',sending:'Envoi…',table:'Table',total:'Total',sent:'Commande envoyée',another:'Nouvelle commande',noTable:'Scannez le QR code de votre table pour commander depuis votre téléphone.',st:{new:'Reçue',preparing:'En préparation',ready:'Prête',served:'Servie',cancelled:'Annulée'},none:'Cet établissement n’a pas encore de produits.'},
+  de:{payErr:'Die Kartenzahlung konnte nicht geöffnet werden. Bitte erneut versuchen oder Barzahlung wählen.',payRetry:'Jetzt bezahlen',stAwait:'Warten auf Zahlung',contains:'Enthält:',traces:'Kann Spuren enthalten von:',algAsk:'Allergene: bitte beim Personal erfragen',algNone:'Keine Allergene angegeben',algNote:'Bei Allergien oder Unverträglichkeiten informiere bitte vor der Bestellung immer das Personal.',priv:'Datenschutz',book:'Reservieren',resTitle:'Tisch reservieren',name:'Name',phone:'Telefon',guests:'Personen',date:'Datum',time:'Uhrzeit',resNotes:'Hinweise (optional)',resSend:'Reservierung senden',resFill:'Bitte Name, Telefon, Datum und Uhrzeit angeben.',resOk:'Reservierung gesendet',resOkTxt:'Das Lokal bestätigt sie telefonisch unter der angegebenen Nummer.',close:'Schließen',add:'Hinzufügen',soldOut:'Ausverkauft',cart:'Bestellung ansehen',your:'Deine Bestellung',notes:'Hinweise für die Küche (optional)',pay:'Zahlung',cash:'Bar (Zahlung vor Ort)',card:'Karte',send:'Bestellung senden',sending:'Wird gesendet…',table:'Tisch',total:'Gesamt',sent:'Bestellung gesendet',another:'Neue Bestellung',noTable:'Scanne den QR-Code an deinem Tisch, um mit dem Handy zu bestellen.',st:{new:'Eingegangen',preparing:'In Zubereitung',ready:'Fertig',served:'Serviert',cancelled:'Storniert'},none:'Dieses Lokal hat noch keine Produkte.'}
+};
+
+const q = new URLSearchParams(location.search);
+const slug = q.get('v'), tcode = q.get('t');
+const sb = supabase.createClient(CFG.url, CFG.key);
+let venue, cats = [], prods = [], lang = 'es', tableLabel = null, pay = 'cash', notes = '';
+const cart = new Map();
+
+const tr = k => (T[lang] || T.es)[k];
+const loc = o => (o && (o[lang] || o[venue.default_language] || Object.values(o)[0])) || '';
+const money = n => new Intl.NumberFormat(venue.locale || lang, {style:'currency', currency: venue.currency}).format(n);
+
+// Crea elementos con textContent (los textos del menú nunca se interpretan como HTML)
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c);
+  return e;
+}
+const app = document.getElementById('app');
+const fail = m => { app.replaceChildren(h('p', {class:'msg'}, m)); };
+
+const FONTS = {
+  sans:'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',
+  serif:'Georgia,"Times New Roman",serif',
+  round:'ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif'
+};
+const HEX = /^#[0-9a-fA-F]{6}$/;
+function lum(hex) {
+  const n = parseInt(hex.slice(1), 16), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+  return .2126 * f(n >> 16) + .7152 * f((n >> 8) & 255) + .0722 * f(n & 255);
+}
+function applyTheme(th) {
+  const s = document.documentElement.style;
+  if (HEX.test(th.primary)) { s.setProperty('--p', th.primary); s.setProperty('--onp', lum(th.primary) > .4 ? '#000' : '#fff'); }
+  if (HEX.test(th.background)) s.setProperty('--bg', th.background);
+  if (HEX.test(th.text)) s.setProperty('--fg', th.text);
+  if (FONTS[th.font]) document.body.style.fontFamily = FONTS[th.font];
+}
+const safeUrl = u => (typeof u === 'string' && /^https:\/\/[^\s"'()<>]+$/.test(u)) ? u : null;
+function logoEl() {
+  const l = venue.theme && venue.theme.logo;
+  return typeof l === 'string' && l.startsWith('data:image/') ? h('img', {class:'logo', src:l, alt:''}) : null;
+}
+
+async function init() {
+  if (!slug) return fail('Falta el código del local en el enlace.');
+  const { data: v, error } = await sb.from('venues').select('*').eq('slug', slug).maybeSingle();
+  if (error || !v) return fail('Local no encontrado.');
+  venue = v;
+  applyTheme(v.theme || {});
+  document.title = v.name;
+  const nav = (navigator.language || 'es').slice(0, 2);
+  lang = v.languages.includes(nav) ? nav : v.default_language;
+  pay = v.accepts_cash ? 'cash' : 'card';
+  const [c, p] = await Promise.all([
+    sb.from('categories').select('*').eq('venue_id', v.id).order('sort_order'),
+    sb.from('products').select('*').eq('venue_id', v.id).order('sort_order')
+  ]);
+  cats = c.data || []; prods = p.data || [];
+  if (tcode) {
+    const { data } = await sb.rpc('get_table_label', { p_venue_id: v.id, p_code: tcode });
+    tableLabel = data;
+  }
+  render();
+  // Al volver de la pantalla de pago de Stripe se muestra el estado del pedido
+  const back = new URLSearchParams(location.search).get('order');
+  if (back && /^[0-9a-f-]{36}$/i.test(back)) openStatus(back);
+}
+
+function render() {
+  const sel = h('select', {'aria-label':'Idioma', onchange: e => { lang = e.target.value; render(); }},
+    venue.languages.map(l => { const o = h('option', {value:l}, l.toUpperCase()); if (l === lang) o.selected = true; return o; }));
+  const cover = safeUrl(venue.theme && venue.theme.cover);
+  const head = h('header', cover ? {class:'cover', style:'background-image:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.5)),url("' + cover + '")'} : {}, logoEl(), h('h1', {}, venue.name,
+    h('small', {}, tableLabel ? tr('table') + ' ' + tableLabel : '')),
+    venue.accepts_reservations ? h('button', {class:'rbtn', onclick: openRes}, tr('book')) : null, sel);
+
+  const main = h('main');
+  if (!tableLabel) main.append(h('p', {class:'msg'}, tr('noTable')));
+  if (prods.length) main.append(h('p', {class:'algnote'}, tr('algNote')));
+  const groups = cats.map(c => ({ name: loc(c.name_i18n), items: prods.filter(p => p.category_id === c.id) }));
+  const loose = prods.filter(p => !p.category_id);
+  if (loose.length) groups.push({ name: '', items: loose });
+  if (!prods.length) main.append(h('p', {class:'msg'}, tr('none')));
+  for (const g of groups) {
+    if (!g.items.length) continue;
+    if (g.name) main.append(h('h2', {}, g.name));
+    for (const p of g.items) {
+      const desc = loc(p.description_i18n);
+      main.append(h('div', {class:'item' + (p.available ? '' : ' off')},
+        safeUrl(p.image_url) ? h('img', {class:'dish', src:p.image_url, alt: loc(p.name_i18n), loading:'lazy'}) : null,
+        h('div', {class:'info'}, h('b', {}, loc(p.name_i18n)), desc ? h('span', {}, desc) : null,
+          p.available ? null : h('span', {}, tr('soldOut')), algBlock(p)),
+        h('div', {class:'price'}, money(p.price)),
+        tableLabel && p.available ? h('button', {class:'add', 'aria-label': tr('add') + ' ' + loc(p.name_i18n), onclick: () => addToCart(p)}, '+') : null));
+    }
+  }
+  app.replaceChildren(head, main, privLink(true), h('div', {id:'bar'}));
+  drawBar();
+}
+
+function addToCart(p) {
+  const l = cart.get(p.id) || { p, qty: 0 };
+  l.qty = Math.min(l.qty + 1, 50);
+  cart.set(p.id, l);
+  drawBar();
+}
+const count = () => [...cart.values()].reduce((s, l) => s + l.qty, 0);
+const total = () => [...cart.values()].reduce((s, l) => s + l.qty * l.p.price, 0);
+
+function drawBar() {
+  const bar = document.getElementById('bar');
+  if (!bar) return;
+  bar.className = count() ? 'bar' : '';
+  bar.replaceChildren(count() ? h('button', {class:'cta', onclick: openCart},
+    h('span', {}, tr('cart') + ' (' + count() + ')'), h('span', {}, money(total()))) : '');
+}
+
+function openCart() {
+  const ov = h('div', {class:'ov', onclick: e => { if (e.target === ov) ov.remove(); }});
+  const sheet = h('div', {class:'sheet', role:'dialog', 'aria-label': tr('your')});
+  ov.append(sheet);
+  document.body.append(ov);
+  const draw = () => {
+    if (!cart.size) { ov.remove(); drawBar(); return; }
+    const send = h('button', {class:'cta', onclick: () => submit(send, ov)}, h('span', {}, tr('send')), h('span', {}, money(total())));
+    const lines = [...cart.values()].map(l => h('div', {class:'line'},
+      h('div', {class:'n'}, loc(l.p.name_i18n)),
+      h('div', {class:'q'},
+        h('button', {'aria-label':'−', onclick: () => { l.qty--; if (l.qty < 1) cart.delete(l.p.id); draw(); }}, '−'),
+        h('span', {}, String(l.qty)),
+        h('button', {'aria-label':'+', onclick: () => { l.qty = Math.min(l.qty + 1, 50); draw(); }}, '+')),
+      h('div', {class:'price'}, money(l.qty * l.p.price))));
+    const opts = [];
+    if (venue.accepts_cash) opts.push(['cash', tr('cash')]);
+    if (venue.accepts_card && venue.stripe_charges_enabled) opts.push(['card', tr('card')]);
+    const ta = h('textarea', {rows:'2', placeholder: tr('notes'), oninput: e => { notes = e.target.value; }});
+    ta.value = notes;
+    sheet.replaceChildren(h('h3', {}, tr('your')), ...lines, ta,
+      h('b', {}, tr('pay')),
+      ...opts.map(([v, t]) => {
+        const r = h('input', {type:'radio', name:'pay', value:v, onchange: () => { pay = v; }});
+        if (pay === v) r.checked = true;
+        return h('label', {class:'pay'}, r, ' ' + t);
+      }),
+      h('div', {class:'tot'}, h('span', {}, tr('total')), h('span', {}, money(total()))), send);
+    drawBar();
+  };
+  draw();
+}
+
+// Convierte una hora "de reloj" (fecha + hora) en la zona horaria del local a un instante UTC
+function wallToISO(d, t, tz) {
+  const [Y, M, D] = d.split('-').map(Number), [hh, mm] = t.split(':').map(Number);
+  const target = Date.UTC(Y, M - 1, D, hh, mm);
+  let utc = target;
+  for (let i = 0; i < 2; i++) {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(utc));
+    const g = k => +p.find(x => x.type === k).value;
+    utc += target - Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'));
+  }
+  return new Date(utc).toISOString();
+}
+
+function algBlock(p) {
+  if (typeof ALLERGEN_NAMES === 'undefined') return null;
+  const a = p.allergens || [], z = p.traces || [], names = ks => ks.map(k => allergenName(k, lang)).join(', ');
+  if (!p.allergen_info && !a.length && !z.length) return h('div', {class:'alg tr'}, tr('algAsk'));
+  const kids = [];
+  if (a.length) kids.push(h('div', {class:'alg'}, h('b', {}, tr('contains') + ' '), names(a)));
+  if (z.length) kids.push(h('div', {class:'alg tr'}, tr('traces') + ' ' + names(z)));
+  if (!a.length && !z.length) kids.push(h('div', {class:'alg tr'}, tr('algNone')));
+  return h('div', {}, kids);
+}
+
+function privLink(footer) {
+  const a = h('a', {href:'privacidad-cliente.html?v=' + encodeURIComponent(slug) + '&l=' + lang, target:'_blank', rel:'noopener', style:'color:var(--mut);font-size:.85rem'}, tr('priv'));
+  return h('p', {style: footer ? 'text-align:center;padding:24px 16px' : 'margin:4px 0 14px'}, a);
+}
+
+function openRes() {
+  const ov = h('div', {class:'ov', onclick: e => { if (e.target === ov) ov.remove(); }});
+  const sheet = h('div', {class:'sheet', role:'dialog', 'aria-label': tr('resTitle')});
+  const mk = (id, type, extra = {}) => h('input', { type, id: 'r-' + id, ...extra });
+  const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const name = mk('n', 'text', {maxlength:'80', autocomplete:'name'});
+  const phone = mk('p', 'tel', {maxlength:'30', autocomplete:'tel'});
+  const guests = mk('g', 'number', {min:'1', max:'30', value:'2'});
+  const date = mk('d', 'date', {min: local});
+  const time = mk('t', 'time');
+  const notes2 = mk('o', 'text', {maxlength:'300'});
+  const lab = (id, k) => h('label', {class:'f', for:'r-' + id}, tr(k));
+  const btn = h('button', {class:'cta', onclick: async () => {
+    const size = parseInt(guests.value, 10);
+    if (!name.value.trim() || !phone.value.trim() || !date.value || !time.value || !(size >= 1)) { alert(tr('resFill')); return; }
+    btn.disabled = true;
+    const { error } = await sb.rpc('create_reservation', {
+      p_venue_id: venue.id, p_name: name.value, p_phone: phone.value, p_party_size: size,
+      p_reserved_at: wallToISO(date.value, time.value, venue.timezone || 'Europe/Madrid'), p_notes: notes2.value.trim() || null
+    });
+    if (error) { alert(error.message); btn.disabled = false; return; }
+    sheet.replaceChildren(h('h3', {}, tr('resOk')), h('p', {}, tr('resOkTxt')),
+      h('button', {class:'cta', onclick: () => ov.remove()}, h('span', {}, tr('close'))));
+  }}, h('span', {}, tr('resSend')));
+  sheet.append(h('h3', {}, tr('resTitle')), lab('n', 'name'), name, lab('p', 'phone'), phone, lab('g', 'guests'), guests,
+    lab('d', 'date'), date, lab('t', 'time'), time, lab('o', 'resNotes'), notes2, privLink(false), btn);
+  ov.append(sheet); document.body.append(ov);
+}
+
+async function submit(btn, ov) {
+  btn.disabled = true; btn.firstChild.textContent = tr('sending');
+  const items = [...cart.values()].map(l => ({ product_id: l.p.id, quantity: l.qty }));
+  const { data, error } = await sb.rpc('create_order', {
+    p_venue_id: venue.id, p_table_code: tcode, p_order_type: 'dine_in',
+    p_items: items, p_payment_method: pay, p_notes: notes.trim() || null, p_language: lang
+  });
+  if (error) { alert(error.message); btn.disabled = false; btn.firstChild.textContent = tr('send'); return; }
+  if (pay === 'card') {
+    // El pedido queda esperando el pago: se abre la pantalla de pago de Stripe
+    const url = await startCheckout(data);
+    if (!url) { alert(tr('payErr')); btn.disabled = false; btn.firstChild.textContent = tr('send'); return; }
+    goTo(url);
+    return;
+  }
+  cart.clear(); notes = ''; drawBar();
+  showStatus(data, ov);
+}
+
+function goTo(u) { location.href = u; }
+async function startCheckout(orderId) {
+  try {
+    const r = await sb.functions.invoke('payments', { body: { action: 'checkout', order_id: orderId } });
+    const u = r && r.data && r.data.url;
+    return (typeof u === 'string' && /^https:\/\//.test(u)) ? u : null;
+  } catch (e) { return null; }
+}
+function openStatus(id) {
+  const ov = h('div', {class:'ov'});
+  ov.append(h('div', {class:'sheet', role:'dialog'}));
+  document.body.append(ov);
+  showStatus(id, ov);
+}
+
+function showStatus(orderId, ov) {
+  const st = h('div', {class:'state'}, '…');
+  const sheet = ov.querySelector('.sheet');
+  const retry = h('button', {class:'cta', hidden:'', style:'margin-bottom:10px', onclick: async () => {
+    const u = await startCheckout(orderId);
+    if (u) goTo(u); else alert(tr('payErr'));
+  }}, h('span', {}, tr('payRetry')));
+  sheet.replaceChildren(h('h3', {}, tr('sent')), st, retry,
+    h('button', {class:'cta', onclick: () => {
+      clearInterval(timer); ov.remove();
+      try { const u = new URL(location.href); u.searchParams.delete('order'); history.replaceState(null, '', u); } catch (e) {}
+    }}, h('span', {}, tr('another'))));
+  const poll = async () => {
+    const { data } = await sb.rpc('get_order_status', { p_order_id: orderId });
+    const s = data && data[0] && data[0].status;
+    if (s) st.textContent = s === 'awaiting_payment' ? tr('stAwait') : (tr('st')[s] || s);
+    retry.hidden = s !== 'awaiting_payment';
+    if (s === 'served' || s === 'cancelled') clearInterval(timer);
+  };
+  const timer = setInterval(poll, 3000);
+  poll();
+}
+
+init();
+</script>
+</body>
+</html>

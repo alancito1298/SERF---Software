@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel SERF</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SERF">
+<style>
+:root{--p:#1f6feb;--bg:#f4f3f0;--card:#fff;--fg:#1c1b1a;--mut:#6a6862;--line:#e3e0da;--ok:#1a7f4b;--bad:#b42318}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:8px;padding:8px 12px;background:var(--card);color:var(--fg);border:1px solid var(--line)}
+button.pri{background:var(--p);color:#fff;border-color:var(--p)}
+button.bad{color:var(--bad)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header h1{font-size:1.1rem;margin:0 auto 0 0}
+nav button.on{background:var(--fg);color:#fff;border-color:var(--fg)}
+main{max-width:1000px;margin:0 auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 4px;font-size:1.15rem;display:flex;justify-content:space-between;gap:8px}
+.badge{font-size:.8rem;padding:2px 8px;border-radius:99px;background:var(--bg);align-self:center}
+.badge.new{background:#fde7c8}.badge.preparing{background:#d6e6ff}.badge.ready{background:#cdeedb}
+.mut{color:var(--mut);font-size:.9rem}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.row .n{flex:1}
+.row.off .n{opacity:.5;text-decoration:line-through}
+h2{font-size:1.1rem;margin:22px 0 6px;display:flex;gap:8px;align-items:center}
+h2 span{flex:1}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:12px;z-index:9}
+.dlg{background:var(--card);border-radius:14px;padding:18px;width:100%;max-width:460px;max-height:92vh;overflow:auto}
+.dlg label{display:block;margin:10px 0 4px;font-weight:600}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.kpi b{display:block;font-size:1.5rem}
+.login{max-width:340px;margin:12vh auto;padding:0 16px}
+.login input{margin:6px 0 12px}
+.empty{text-align:center;color:var(--mut);padding:40px 0}
+input[type=color]{height:44px;padding:3px;cursor:pointer}
+input[type=file]{padding:7px}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:14px}
+.qrc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center;break-inside:avoid}
+.qrc.off{opacity:.45}
+.qv{font-weight:600}.qt{font-size:1.6rem;font-weight:700}.qs{font-size:.8rem;color:var(--mut)}
+.qrc svg{display:block;width:100%;max-width:200px;margin:8px auto}
+.qrc .acts{justify-content:center}
+@media print{header,.noprint{display:none!important}body{background:#fff}main{max-width:none;padding:0}.qgrid{grid-template-columns:repeat(2,1fr)}.qrc.off{display:none}.qrc{border:1px solid #000}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="supabase-2.45.4.js"></script>
+<script src="config.js"></script>
+<script src="allergens.js"></script>
+<script src="panel-i18n.js"></script>
+<script src="qrcode-1.4.4.js"></script>
+<script>
+// La URL y la clave pública de Supabase están en config.js
+const sb = supabase.createClient(CFG.url, CFG.key);
+const LANG = (() => {
+  try { const g = localStorage.getItem('serf_lang'); if (['es', 'en', 'it'].includes(g)) return g; } catch (e) {}
+  const n = (navigator.language || 'es').slice(0, 2);
+  return ['es', 'en', 'it'].includes(n) ? n : 'en';
+})();
+document.documentElement.lang = LANG;
+const UIL = { es: 'es-ES', en: 'en-US', it: 'it-IT' }[LANG];
+const T_DICT = (typeof I18N !== 'undefined') ? I18N : {};
+const _t = k => { const d = T_DICT[LANG]; return (d && d[k]) || k; };
+const _alert = window.alert.bind(window);
+window.alert = m => _alert(_t(String(m)));
+function langSel() {
+  const sel = h('select', {style:'width:auto', 'aria-label':'Language / Idioma / Lingua'}, [['es', 'Español'], ['en', 'English'], ['it', 'Italiano']].map(([k, n]) => { const o = h('option', {value:k}, n); if (k === LANG) o.selected = true; return o; }));
+  sel.addEventListener('change', () => { try { localStorage.setItem('serf_lang', sel.value); } catch (e) {} location.reload(); });
+  return sel;
+}
+
+const app = document.getElementById('app');
+let venue, tab = 'orders', orders = [], cats = [], prods = [], range = 1;
+let dip = null; // evento de instalación de la app
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; const b = document.getElementById('inst'); if (b) b.hidden = false; });
+
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c);
+  return e;
+}
+const money = n => new Intl.NumberFormat((venue && venue.locale) || UIL, {style:'currency', currency: venue ? venue.currency : 'EUR'}).format(n);
+const nm = o => (o && (o[venue.default_language] || Object.values(o)[0])) || '';
+const hhmm = d => new Date(d).toLocaleTimeString(UIL, {hour:'2-digit', minute:'2-digit', timeZone: (venue && venue.timezone) || undefined});
+// Convierte una hora "de reloj" (fecha + hora) en la zona horaria del local a un instante UTC
+function wallToISO(d, t, tz) {
+  const [Y, M, D] = d.split('-').map(Number), [hh, mm] = t.split(':').map(Number);
+  const target = Date.UTC(Y, M - 1, D, hh, mm);
+  let utc = target;
+  for (let i = 0; i < 2; i++) {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(utc));
+    const g = k => +p.find(x => x.type === k).value;
+    utc += target - Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'));
+  }
+  return new Date(utc).toISOString();
+}
+
+function beep() {
+  try {
+    const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator();
+    o.connect(c.destination); o.frequency.value = 880; o.start(); o.stop(c.currentTime + 0.3);
+  } catch (e) {}
+}
+
+// ---------- Acceso ----------
+const TERMS = '2026-11-21'; // versión de las condiciones aceptadas
+function signupView(msg, ok) {
+  const em = h('input', {type:'email', autocomplete:'username', id:'se'});
+  const pw = h('input', {type:'password', autocomplete:'new-password', id:'sp', minlength:'8'});
+  const ck = h('input', {type:'checkbox', id:'sc', style:'width:auto;margin-top:4px'});
+  const go = async () => {
+    if (pw.value.length < 8) return signupView(_t('La contraseña debe tener al menos 8 caracteres.'));
+    if (!ck.checked) return signupView(_t('Debes aceptar las condiciones para crear la cuenta.'));
+    const { data, error } = await sb.auth.signUp({ email: em.value.trim(), password: pw.value,
+      options: { emailRedirectTo: location.origin + location.pathname, data: { terms_version: TERMS } } });
+    if (error) return signupView(error.message);
+    if (data.session) return boot();
+    signupView(_t('Te hemos enviado un correo para confirmar tu cuenta. Ábrelo y después entra con tu email y contraseña.'), true);
+  };
+  app.replaceChildren(h('div', {class:'login'},
+    h('div', {style:'text-align:right'}, langSel()),
+    h('img', {src:'logo-serf.png', alt:'SERF', style:'display:block;width:180px;max-width:70%;margin:0 auto 12px'}),
+    h('h1', {style:'text-align:center'}, _t('Crear cuenta')),
+    msg ? h('p', {style: ok ? 'color:var(--ok)' : 'color:var(--bad)'}, msg) : null,
+    h('label', {for:'se'}, 'Email'), em, h('label', {for:'sp'}, _t('Contraseña (mínimo 8 caracteres)')), pw,
+    h('label', {for:'sc', style:'display:flex;gap:8px;align-items:flex-start;font-size:.9rem;margin:4px 0 14px'}, ck,
+      h('span', {}, _t('He leído y acepto las '), h('a', {href:'legal.html?lang=' + LANG + '#' + LANG + '-terms', target:'_blank'}, _t('condiciones de uso')), _t(', la '),
+        h('a', {href:'legal.html?lang=' + LANG + '#' + LANG + '-privacy', target:'_blank'}, _t('política de privacidad')), _t(' y el '),
+        h('a', {href:'legal.html?lang=' + LANG + '#' + LANG + '-dpa', target:'_blank'}, _t('contrato de encargado del tratamiento')), '.')),
+    h('button', {class:'pri', onclick: go, style:'width:100%'}, _t('Crear cuenta')),
+    h('button', {onclick: () => loginView(), style:'width:100%;margin-top:8px'}, _t('Ya tengo cuenta'))));
+}
+const slugify = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+function onboardView() {
+  const name = h('input', {type:'text', maxlength:'120', id:'on'});
+  const slug = h('input', {type:'text', maxlength:'40', id:'os'});
+  const hint = h('p', {class:'mut'}), err = h('p', {style:'color:var(--bad)'});
+  let edited = false;
+  const base = new URL('menu.html', location.href).href;
+  const upd = () => { hint.textContent = _t('Tu menú: ') + base + '?v=' + (slug.value || '...'); };
+  name.addEventListener('input', () => { if (!edited) slug.value = slugify(name.value); upd(); });
+  slug.addEventListener('input', () => { edited = true; upd(); });
+  upd();
+  const go = async () => {
+    err.textContent = '';
+    const s = slug.value.trim();
+    if (!name.value.trim()) { err.textContent = _t('Escribe el nombre de tu local.'); return; }
+    if (!/^[a-z0-9-]{3,40}$/.test(s)) { err.textContent = _t('El enlace debe tener de 3 a 40 letras minúsculas, números o guiones.'); return; }
+    const { error } = await sb.rpc('create_venue', { p_name: name.value.trim(), p_slug: s });
+    if (error) { err.textContent = /duplicate|unique/i.test(error.message) ? _t('Ese enlace ya está en uso. Prueba con otro.') : error.message; return; }
+    boot();
+  };
+  app.replaceChildren(h('div', {class:'login'},
+    h('div', {style:'text-align:right'}, langSel()),
+    h('img', {src:'logo-serf.png', alt:'SERF', style:'display:block;width:180px;max-width:70%;margin:0 auto 12px'}),
+    h('h1', {style:'text-align:center'}, _t('Crea tu local')),
+    h('label', {for:'on'}, _t('Nombre del local')), name,
+    h('label', {for:'os'}, _t('Enlace de tu menú')), slug, hint, err,
+    h('button', {class:'pri', onclick: go, style:'width:100%'}, _t('Crear mi local')),
+    h('button', {onclick: logout, style:'width:100%;margin-top:8px'}, _t('Salir'))));
+}
+function loginView(msg) {
+  const em = h('input', {type:'email', autocomplete:'username', id:'em'});
+  const pw = h('input', {type:'password', autocomplete:'current-password', id:'pw'});
+  const go = async () => {
+    const { error } = await sb.auth.signInWithPassword({ email: em.value.trim(), password: pw.value });
+    if (error) return loginView(/not confirmed/i.test(error.message) ? _t('Confirma tu email antes de entrar: revisa tu bandeja de entrada.') : _t('Email o contraseña incorrectos.'));
+    boot();
+  };
+  pw.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  app.replaceChildren(h('div', {class:'login'}, h('div', {style:'text-align:right'}, langSel()),
+    h('img', {src:'logo-serf.png', alt:'SERF', style:'display:block;width:180px;max-width:70%;margin:0 auto 12px'}), h('h1', {style:'text-align:center'}, _t('Panel SERF')),
+    msg ? h('p', {style:'color:var(--bad)'}, msg) : null,
+    h('label', {for:'em'}, 'Email'), em, h('label', {for:'pw'}, _t('Contraseña')), pw,
+    h('button', {class:'pri', onclick: go, style:'width:100%'}, _t('Entrar')),
+    h('button', {onclick: () => signupView(), style:'width:100%;margin-top:8px'}, _t('Crear cuenta nueva'))));
+}
+
+async function boot() {
+  const { data, error } = await sb.from('venue_members').select('venues(*)').limit(1);
+  venue = data && data[0] && data[0].venues;
+  if (error || !venue) {
+    if (!error) { onboardView(); return; }
+    app.replaceChildren(h('p', {class:'empty'}, _t('No se pudo cargar tu cuenta: ') + error.message),
+      h('div', {style:'text-align:center'}, h('button', {onclick: logout}, _t('Salir'))));
+    return;
+  }
+  shell();
+  sb.channel('orders-live')
+    .on('postgres_changes', {event:'*', schema:'public', table:'orders', filter:'venue_id=eq.' + venue.id}, p => {
+      // Un pedido con tarjeta solo avisa cuando Stripe confirma el pago, no al crearse
+      const o = p.new || {};
+      const fresh = (p.eventType === 'INSERT' && o.status === 'new') ||
+        (p.eventType === 'UPDATE' && o.status === 'new' && o.payment_method === 'card' && o.payment_status === 'paid');
+      if (fresh && !notified.has(o.id)) { notified.add(o.id); beep(); autoPrint(o.id); }
+      loadOrders();
+    })
+    .on('postgres_changes', {event:'*', schema:'public', table:'reservations', filter:'venue_id=eq.' + venue.id}, p => {
+      if (p.eventType === 'INSERT') beep();
+      loadRes();
+    }).subscribe();
+  show(new URLSearchParams(location.search).get('stripe') ? 'settings' : 'orders');
+}
+async function logout() { await sb.auth.signOut(); location.reload(); }
+
+function shell() {
+  const tabs = [['orders',_t('Pedidos')], ['res',_t('Reservas')], ['menu',_t('Menú')], ['inv',_t('Inventario')], ['design',_t('Diseño')], ['legal',_t('Datos legales')], ['settings',_t('Ajustes')], ['qr',_t('Mesas y QR')], ['sales',_t('Ventas')]];
+  app.replaceChildren(
+    h('header', {}, h('h1', {}, venue.name),
+      h('nav', {}, tabs.map(([k, t]) => h('button', {class: k === tab ? 'on' : '', id:'t-' + k, onclick: () => show(k)}, t))),
+      langSel(),
+      h('button', {id:'inst', hidden:'', onclick: async () => { if (!dip) return; dip.prompt(); await dip.userChoice; dip = null; document.getElementById('inst').hidden = true; }}, _t('Instalar app')),
+      h('button', {onclick: logout}, _t('Salir'))),
+    h('main', {id:'main'}));
+  if (dip) document.getElementById('inst').hidden = false;
+}
+function show(t) {
+  tab = t;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.id === 't-' + t));
+  if (t === 'orders') loadOrders();
+  if (t === 'menu') loadMenu();
+  if (t === 'inv') loadInv();
+  if (t === 'res') loadRes();
+  if (t === 'design') drawDesign();
+  if (t === 'legal') drawLegal();
+  if (t === 'settings') drawSettings();
+  if (t === 'qr') loadQR();
+  if (t === 'sales') loadSales();
+}
+const main = () => document.getElementById('main');
+
+// ---------- Pedidos ----------
+async function loadOrders() {
+  const { data } = await sb.from('orders').select('*, order_items(*)').eq('venue_id', venue.id)
+    .in('status', ['new','preparing','ready']).order('created_at');
+  orders = data || [];
+  if (tab === 'orders') drawOrders();
+}
+const NEXT = { new:['preparing',_t('Preparar')], preparing:['ready',_t('Listo')], ready:['served',_t('Servido')] };
+const ST = { new:_t('Nuevo'), preparing:_t('En preparación'), ready:_t('Listo') };
+const TYPE = { pickup:_t('Recogida'), delivery:_t('Reparto') };
+async function setOrder(id, patch) {
+  const { error } = await sb.from('orders').update(patch).eq('id', id);
+  if (error) alert(error.message);
+  loadOrders();
+}
+function drawOrders() {
+  if (!orders.length) { main().replaceChildren(printBar(), h('p', {class:'empty'}, _t('No hay pedidos activos. Cuando llegue uno sonará un aviso.'))); return; }
+  main().replaceChildren(printBar(), h('div', {class:'grid'}, orders.map(o => {
+    const who = o.order_type === 'dine_in' ? _t('Mesa ') + o.table_label : TYPE[o.order_type] + ': ' + (o.customer_name || '');
+    const acts = [];
+    if (NEXT[o.status]) acts.push(h('button', {class:'pri', onclick: () => setOrder(o.id, {status: NEXT[o.status][0]})}, NEXT[o.status][1]));
+    if (o.payment_status === 'pending') acts.push(h('button', {onclick: () => setOrder(o.id, {payment_status:'paid'})}, _t('Cobrado')));
+    acts.push(h('button', {onclick: () => printOrder(o)}, _t('Imprimir')));
+    acts.push(h('button', {class:'bad', onclick: () => { if (confirm(_t('¿Cancelar este pedido?'))) setOrder(o.id, {status:'cancelled'}); }}, _t('Cancelar')));
+    return h('div', {class:'card'},
+      h('h3', {}, h('span', {}, who), h('span', {class:'badge ' + o.status}, ST[o.status])),
+      h('div', {class:'mut'}, hhmm(o.created_at) + (o.customer_phone ? ' · ' + o.customer_phone : '')),
+      foreign(o) ? h('div', {style:'margin-top:4px'}, h('span', {class:'badge', style:'background:#fff1a8'}, _t('Cliente en ') + langName(o.language))) : null,
+      h('div', {style:'margin:8px 0'}, (o.order_items || []).map(i => h('div', {}, i.quantity + '× ' + i.product_name))),
+      o.notes ? h('div', {class:'mut'}, _t('Nota') + (foreign(o) ? ' (' + langName(o.language) + ')' : '') + ': ' + o.notes) : null,
+      h('div', {}, h('b', {}, money(o.total)), ' · ' + (o.payment_method === 'cash' ? _t('Efectivo') : _t('Tarjeta')) + ' · ' + (o.payment_status === 'paid' ? 'cobrado' : 'pendiente')),
+      h('div', {class:'acts'}, acts));
+  })));
+}
+
+// ---------- Formulario genérico ----------
+function form(title, fields, onSave) {
+  const ov = h('div', {class:'ov'});
+  const inputs = {}, picked = {}, checkGroups = {}, boolInputs = {};
+  const dlg = h('div', {class:'dlg', role:'dialog'}, h('h3', {}, title));
+  for (const f of fields) {
+    if (f.file) {
+      const pick = filePick(file => { picked[f.key] = file; });
+      dlg.append(h('label', {}, f.label), h('div', {},
+        safeUrl(f.preview) ? h('img', {src: f.preview, alt:'', style:'display:block;width:96px;height:96px;object-fit:cover;border-radius:10px;margin:6px 0'}) : null, pick.el));
+      continue;
+    }
+    if (f.checks) {
+      const boxes = f.checks.map(([k, n]) => { const c = h('input', {type:'checkbox', value:k, style:'width:auto'}); c.checked = (f.value || []).includes(k); return [k, n, c]; });
+      checkGroups[f.key] = boxes;
+      dlg.append(h('label', {}, f.label), h('div', {style:'display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;margin:4px 0'},
+        boxes.map(([k, n, c]) => h('label', {style:'display:flex;gap:8px;align-items:center;font-weight:400;margin:0'}, c, n))));
+      continue;
+    }
+    if (f.bool) {
+      const c = h('input', {type:'checkbox', style:'width:auto'}); c.checked = !!f.value; boolInputs[f.key] = c;
+      dlg.append(h('label', {style:'display:flex;gap:8px;align-items:center;margin-top:12px'}, c, f.label));
+      continue;
+    }
+    let el;
+    if (f.options) {
+      el = h('select', {}, f.options.map(([v, t]) => { const o = h('option', {value:v}, t); if (v === f.value) o.selected = true; return o; }));
+    } else { el = h('input', {type: f.type || 'text', value: f.value || ''}); el.value = f.value || ''; }
+    inputs[f.key] = el;
+    dlg.append(h('label', {}, f.label), el);
+  }
+  dlg.append(h('div', {class:'acts'},
+    h('button', {class:'pri', onclick: async () => {
+      const v = {}; for (const k in inputs) v[k] = inputs[k].value;
+      for (const k in picked) v[k] = picked[k];
+      for (const k in checkGroups) v[k] = checkGroups[k].filter(([, , c]) => c.checked).map(([key]) => key);
+      for (const k in boolInputs) v[k] = boolInputs[k].checked;
+      if (await onSave(v) !== false) ov.remove();
+    }}, _t('Guardar')),
+    h('button', {onclick: () => ov.remove()}, _t('Cancelar'))));
+  ov.append(dlg); document.body.append(ov);
+}
+const langFields = (pre, label, vals = {}) => venue.languages.map(l => ({key: pre + l, label: label + ' (' + l.toUpperCase() + ')', value: vals[l] || ''}));
+const collect = (v, pre) => { const o = {}; for (const l of venue.languages) if ((v[pre + l] || '').trim()) o[l] = v[pre + l].trim(); return o; };
+
+// ---------- Menú ----------
+async function loadMenu() {
+  const [c, p] = await Promise.all([
+    sb.from('categories').select('*').eq('venue_id', venue.id).order('sort_order'),
+    sb.from('products').select('*').eq('venue_id', venue.id).order('sort_order')
+  ]);
+  cats = c.data || []; prods = p.data || [];
+  if (tab === 'menu') drawMenu();
+}
+const dbErr = r => { if (r.error) { alert(r.error.message); return false; } loadMenu(); };
+
+function catForm(c) {
+  form(c ? _t('Editar categoría') : _t('Nueva categoría'), langFields('n_', _t('Nombre'), c ? c.name_i18n : {}), async v => {
+    const name = collect(v, 'n_');
+    if (!name[venue.default_language]) { alert(_t('Escribe el nombre en el idioma principal (') + venue.default_language.toUpperCase() + ').'); return false; }
+    const row = { name_i18n: name };
+    return dbErr(c ? await sb.from('categories').update(row).eq('id', c.id)
+      : await sb.from('categories').insert({ ...row, venue_id: venue.id, sort_order: cats.length + 1 }));
+  });
+}
+const algKeys = () => (typeof ALLERGEN_KEYS !== 'undefined' ? ALLERGEN_KEYS : []);
+const algName = k => (typeof allergenName === 'function' ? allergenName(k, LANG) : k);
+function prodForm(p) {
+  const fields = [
+    { key:'cat', label:_t('Categoría'), value: p ? p.category_id || '' : (cats[0] ? cats[0].id : ''), options: [['', _t('Sin categoría')], ...cats.map(c => [c.id, nm(c.name_i18n)])] },
+    { key:'price', label:_t('Precio') + ' (' + venue.currency + ')', value: p ? String(p.price) : '' },
+    { key:'photo', label:_t('Foto del producto (opcional)'), file: true, preview: p ? p.image_url : null },
+    ...langFields('n_', _t('Nombre'), p ? p.name_i18n : {}),
+    ...langFields('d_', _t('Descripción'), p ? p.description_i18n : {}),
+    { key:'alg', label:_t('Contiene (alérgenos de declaración obligatoria en la UE)'), checks: algKeys().map(k => [k, algName(k)]), value: p ? (p.allergens || []) : [] },
+    { key:'trz', label:_t('Puede contener trazas de'), checks: algKeys().map(k => [k, algName(k)]), value: p ? (p.traces || []) : [] },
+    { key:'reviewed', label:_t('He revisado los alérgenos de este producto (aunque no tenga ninguno)'), bool: true, value: p ? !!p.allergen_info : false }
+  ];
+  form(p ? _t('Editar producto') : _t('Nuevo producto'), fields, async v => {
+    const price = parseFloat(String(v.price).replace(',', '.'));
+    const name = collect(v, 'n_');
+    if (isNaN(price) || price < 0) { alert(_t('Escribe un precio válido.')); return false; }
+    if (!name[venue.default_language]) { alert(_t('Escribe el nombre en el idioma principal (') + venue.default_language.toUpperCase() + ').'); return false; }
+    const row = { category_id: v.cat || null, price, name_i18n: name, description_i18n: collect(v, 'd_'),
+      allergens: v.alg, traces: v.trz.filter(k => !v.alg.includes(k)), allergen_info: v.reviewed || v.alg.length > 0 || v.trz.length > 0 };
+    const r = p ? await sb.from('products').update(row).eq('id', p.id)
+      : await sb.from('products').insert({ ...row, venue_id: venue.id, sort_order: prods.length + 1 }).select('id').single();
+    if (r.error) { alert(r.error.message); return false; }
+    const pid = p ? p.id : r.data.id;
+    if (v.photo) {
+      try {
+        const url = await uploadImage(v.photo, 1000);
+        const r2 = await sb.from('products').update({ image_url: url }).eq('id', pid);
+        if (r2.error) throw r2.error;
+        if (p) removeImage(p.image_url);
+      } catch (e) { alert(uploadErr(e)); }
+    }
+    loadMenu();
+    return true;
+  });
+}
+function drawMenu() {
+  const out = [h('div', {class:'acts'}, h('button', {class:'pri', onclick: () => prodForm()}, _t('+ Producto')), h('button', {onclick: () => catForm()}, _t('+ Categoría')))];
+  const pend = prods.filter(p => !p.allergen_info).length;
+  if (pend) out.push(h('div', {class:'card', style:'margin-top:12px;border-color:var(--bad)'}, h('b', {style:'color:var(--bad)'}, _t('Alérgenos pendientes de revisar. Productos afectados: ') + pend + '. '), _t('Informar de los alérgenos protege a tus clientes y, en la UE, es obligatorio.')));
+  const groups = cats.map(c => ({ c, items: prods.filter(p => p.category_id === c.id) }));
+  const loose = prods.filter(p => !p.category_id);
+  if (loose.length) groups.push({ c: null, items: loose });
+  for (const g of groups) {
+    out.push(h('h2', {}, h('span', {}, g.c ? nm(g.c.name_i18n) : _t('Sin categoría')),
+      g.c ? h('button', {onclick: () => catForm(g.c)}, _t('Editar')) : null,
+      g.c ? h('button', {class:'bad', onclick: async () => { if (confirm(_t('¿Borrar la categoría? Sus productos quedarán sin categoría.'))) dbErr(await sb.from('categories').delete().eq('id', g.c.id)); }}, _t('Borrar')) : null));
+    if (!g.items.length) out.push(h('div', {class:'mut'}, _t('Sin productos.')));
+    for (const p of g.items) out.push(h('div', {class:'row' + (p.available ? '' : ' off')},
+      safeUrl(p.image_url) ? h('img', {src: p.image_url, alt:'', style:'width:44px;height:44px;object-fit:cover;border-radius:8px'}) : null,
+      h('div', {class:'n'}, nm(p.name_i18n), p.allergen_info ? null : h('div', {}, h('span', {class:'badge', style:'background:#fff1a8'}, _t('Alérgenos sin revisar')))), h('b', {}, money(p.price)),
+      h('button', {onclick: async () => dbErr(await sb.from('products').update({available: !p.available}).eq('id', p.id))}, p.available ? _t('Marcar agotado') : _t('Disponible')),
+      photoButton(p),
+      p.image_url ? h('button', {onclick: async () => { const r = await sb.from('products').update({ image_url: null }).eq('id', p.id); if (!r.error) removeImage(p.image_url); dbErr(r); }}, _t('Quitar foto')) : null,
+      h('button', {onclick: () => prodForm(p)}, _t('Editar')),
+      h('button', {class:'bad', onclick: async () => { if (confirm(_t('¿Borrar "') + nm(p.name_i18n) + '"?')) dbErr(await sb.from('products').delete().eq('id', p.id)); }}, _t('Borrar'))));
+  }
+  if (!cats.length && !prods.length) out.push(h('p', {class:'empty'}, _t('Empieza creando una categoría y tus primeros productos.')));
+  main().replaceChildren(...out);
+}
+
+// ---------- Inventario ----------
+let inv = [], iprods = [], ings = [];
+const num = s => parseFloat(String(s).replace(',', '.'));
+const fmt = n => Number(n).toLocaleString(UIL, {maximumFractionDigits: 3});
+async function loadIngs() {
+  const ids = iprods.map(p => p.id);
+  ings = ids.length ? ((await sb.from('product_ingredients').select('*').in('product_id', ids)).data || []) : [];
+}
+async function loadInv() {
+  const [a, b] = await Promise.all([
+    sb.from('inventory_items').select('*').eq('venue_id', venue.id).order('name'),
+    sb.from('products').select('id,name_i18n').eq('venue_id', venue.id).order('sort_order')
+  ]);
+  inv = a.data || []; iprods = b.data || [];
+  await loadIngs();
+  if (tab === 'inv') drawInv();
+}
+function invForm(it) {
+  form(it ? _t('Editar insumo') : _t('Nuevo insumo'), [
+    { key:'name', label:_t('Nombre (p. ej. Café en grano)'), value: it ? it.name : '' },
+    { key:'unit', label:_t('Unidad (kg, l, ud...)'), value: it ? it.unit : 'ud' },
+    { key:'stock', label:_t('Stock actual'), value: it ? String(it.stock) : '0' },
+    { key:'min', label:_t('Avisar cuando quede esta cantidad o menos'), value: it ? String(it.min_stock) : '0' }
+  ], async v => {
+    const stock = num(v.stock), min = num(v.min);
+    if (!v.name.trim() || isNaN(stock) || isNaN(min) || min < 0) { alert(_t('Revisa el nombre y las cantidades.')); return false; }
+    const row = { name: v.name.trim().slice(0, 80), unit: (v.unit.trim() || 'ud').slice(0, 12), stock, min_stock: min };
+    const r = it ? await sb.from('inventory_items').update(row).eq('id', it.id)
+      : await sb.from('inventory_items').insert({ ...row, venue_id: venue.id });
+    if (r.error) { alert(r.error.message); return false; }
+    loadInv();
+  });
+}
+function qtyForm(it, mode) {
+  form(mode === 'in' ? _t('Entrada de ') + it.name : _t('Ajustar stock de ') + it.name,
+    [{ key:'q', label: mode === 'in' ? _t('Cantidad que entra (') + it.unit + ')' : _t('Stock real que hay ahora (') + it.unit + ')' }],
+    async v => {
+      const q = num(v.q);
+      if (isNaN(q) || (mode === 'in' && q <= 0)) { alert(_t('Escribe una cantidad válida.')); return false; }
+      const delta = mode === 'in' ? q : q - Number(it.stock);
+      const r = await sb.rpc('add_stock', { p_item: it.id, p_delta: delta });
+      if (r.error) { alert(r.error.message); return false; }
+      loadInv();
+    });
+}
+function recipeDlg(p) {
+  const ov = h('div', {class:'ov'}), dlg = h('div', {class:'dlg', role:'dialog'});
+  ov.append(dlg); document.body.append(ov);
+  const draw = () => {
+    const mine = ings.filter(i => i.product_id === p.id);
+    const free = inv.filter(x => !mine.some(m => m.inventory_item_id === x.id));
+    const sel = h('select', {}, free.map(x => h('option', {value: x.id}, x.name + ' (' + x.unit + ')')));
+    const qty = h('input', {type:'text', placeholder:_t('Cantidad por unidad vendida, p. ej. 0,3')});
+    dlg.replaceChildren(h('h3', {}, _t('Receta: ') + nm(p.name_i18n)),
+      h('p', {class:'mut'}, _t('Insumos que gasta una unidad de este producto. Se descuentan del stock cuando el pedido pasa a "Servido".')),
+      ...(mine.length ? mine.map(m => {
+        const it = inv.find(x => x.id === m.inventory_item_id);
+        return h('div', {class:'row'}, h('div', {class:'n'}, it ? it.name : '?'), h('span', {}, fmt(m.quantity) + ' ' + (it ? it.unit : '')),
+          h('button', {class:'bad', onclick: async () => {
+            const r = await sb.from('product_ingredients').delete().eq('product_id', p.id).eq('inventory_item_id', m.inventory_item_id);
+            if (r.error) alert(r.error.message);
+            await loadIngs(); draw();
+          }}, _t('Quitar')));
+      }) : [h('p', {class:'mut'}, _t('Aún sin ingredientes: este producto no descuenta stock.'))]),
+      free.length ? h('div', {}, h('label', {style:'display:block;margin:12px 0 4px;font-weight:600'}, _t('Añadir insumo')), sel, h('div', {style:'height:8px'}), qty,
+        h('div', {class:'acts'}, h('button', {class:'pri', onclick: async () => {
+          const q = num(qty.value);
+          if (isNaN(q) || q <= 0) { alert(_t('Escribe una cantidad mayor que cero.')); return; }
+          const r = await sb.from('product_ingredients').insert({ product_id: p.id, inventory_item_id: sel.value, quantity: q });
+          if (r.error) { alert(r.error.message); return; }
+          await loadIngs(); draw();
+        }}, _t('Añadir'))))
+        : h('p', {class:'mut'}, inv.length ? _t('Ya están todos tus insumos en esta receta.') : _t('Primero crea algún insumo.')),
+      h('div', {class:'acts'}, h('button', {onclick: () => { ov.remove(); loadInv(); }}, _t('Cerrar'))));
+  };
+  draw();
+}
+function drawInv() {
+  const out = [h('div', {class:'acts'}, h('button', {class:'pri', onclick: () => invForm()}, _t('+ Insumo')))];
+  const low = inv.filter(i => Number(i.stock) <= Number(i.min_stock));
+  if (low.length) out.push(h('div', {class:'card', style:'margin-top:12px;border-color:var(--bad)'},
+    h('b', {style:'color:var(--bad)'}, _t('Stock bajo: ')), low.map(i => i.name).join(', ')));
+  out.push(h('h2', {}, _t('Insumos')));
+  if (!inv.length) out.push(h('p', {class:'empty'}, _t('Aún no hay insumos. Crea el primero, por ejemplo "Cerveza de barril" en litros.')));
+  for (const it of inv) {
+    const isLow = Number(it.stock) <= Number(it.min_stock);
+    out.push(h('div', {class:'row'},
+      h('div', {class:'n'}, it.name, h('div', {class:'mut'}, _t('Aviso en ') + fmt(it.min_stock) + ' ' + it.unit)),
+      h('b', {style: isLow ? 'color:var(--bad)' : ''}, fmt(it.stock) + ' ' + it.unit),
+      h('button', {onclick: () => qtyForm(it, 'in')}, _t('+ Entrada')),
+      h('button', {onclick: () => qtyForm(it, 'set')}, _t('Ajustar')),
+      h('button', {onclick: () => invForm(it)}, _t('Editar')),
+      h('button', {class:'bad', onclick: async () => {
+        if (!confirm(_t('¿Borrar "') + it.name + _t('"? Se quitará de las recetas.'))) return;
+        const r = await sb.from('inventory_items').delete().eq('id', it.id);
+        if (r.error) alert(r.error.message); loadInv();
+      }}, _t('Borrar'))));
+  }
+  out.push(h('h2', {}, _t('Recetas (qué gasta cada producto)')));
+  if (!iprods.length) out.push(h('p', {class:'empty'}, _t('Crea productos en la pestaña Menú para poder asignarles insumos.')));
+  for (const p of iprods) {
+    const n = ings.filter(i => i.product_id === p.id).length;
+    out.push(h('div', {class:'row'}, h('div', {class:'n'}, nm(p.name_i18n)),
+      h('span', {class:'mut'}, n ? n + (n === 1 ? _t(' insumo') : _t(' insumos')) : _t('sin receta')),
+      h('button', {onclick: () => recipeDlg(p)}, _t('Receta'))));
+  }
+  main().replaceChildren(...out);
+}
+
+// ---------- Reservas ----------
+let resv = [];
+const RST = { pending:_t('Pendiente'), confirmed:_t('Confirmada'), cancelled:_t('Cancelada'), completed:_t('Completada') };
+async function loadRes() {
+  const since = new Date(); since.setHours(0, 0, 0, 0);
+  const { data } = await sb.from('reservations').select('*').eq('venue_id', venue.id)
+    .gte('reserved_at', since.toISOString()).order('reserved_at');
+  resv = data || [];
+  if (tab === 'res') drawRes();
+}
+async function setRes(id, status) {
+  const r = await sb.from('reservations').update({ status }).eq('id', id);
+  if (r.error) alert(r.error.message);
+  loadRes();
+}
+function resForm() {
+  form(_t('Nueva reserva (teléfono o en persona)'), [
+    { key:'name', label:_t('Nombre') }, { key:'phone', label:_t('Teléfono') },
+    { key:'size', label:_t('Personas'), value:'2', type:'number' },
+    { key:'date', label:_t('Fecha'), type:'date' }, { key:'time', label:_t('Hora'), type:'time' },
+    { key:'notes', label:_t('Notas (opcional)') }
+  ], async v => {
+    const size = parseInt(v.size, 10);
+    if (!v.name.trim() || !v.phone.trim() || !v.date || !v.time || !(size >= 1 && size <= 30)) {
+      alert(_t('Completa nombre, teléfono, personas, fecha y hora.')); return false;
+    }
+    const r = await sb.from('reservations').insert({
+      venue_id: venue.id, customer_name: v.name.trim().slice(0, 80), customer_phone: v.phone.trim().slice(0, 30),
+      party_size: size, reserved_at: wallToISO(v.date, v.time, venue.timezone || 'Europe/Madrid'),
+      notes: v.notes.trim() || null, status: 'confirmed'
+    });
+    if (r.error) { alert(r.error.message); return false; }
+    loadRes();
+  });
+}
+function drawRes() {
+  const chk = h('input', {type:'checkbox', style:'width:auto'});
+  chk.checked = venue.accepts_reservations;
+  chk.addEventListener('change', async () => {
+    const r = await sb.from('venues').update({ accepts_reservations: chk.checked }).eq('id', venue.id);
+    if (r.error) { alert(r.error.message); chk.checked = !chk.checked; return; }
+    venue.accepts_reservations = chk.checked;
+  });
+  const cap = h('input', {type:'number', min:'1', max:'500', style:'width:90px', placeholder:_t('sin límite')});
+  cap.value = venue.reservation_capacity || '';
+  cap.addEventListener('change', async () => {
+    const v = cap.value ? parseInt(cap.value, 10) : null;
+    if (v !== null && !(v >= 1)) { alert(_t('Escribe un número mayor que cero.')); return; }
+    const r = await sb.from('venues').update({ reservation_capacity: v }).eq('id', venue.id);
+    if (r.error) { alert(r.error.message); return; }
+    venue.reservation_capacity = v;
+  });
+  const out = [h('div', {class:'acts'}, h('button', {class:'pri', onclick: resForm}, _t('+ Reserva')),
+    h('label', {style:'display:flex;gap:8px;align-items:center'}, chk, _t('Aceptar reservas desde el menú del cliente')),
+    h('label', {style:'display:flex;gap:8px;align-items:center'}, _t('Aforo máx. por hora (personas):'), cap))];
+  if (!resv.length) out.push(h('p', {class:'empty'}, _t('No hay reservas próximas.')));
+  let day = '';
+  for (const r of resv) {
+    const d = new Date(r.reserved_at).toLocaleDateString(UIL, {weekday:'long', day:'numeric', month:'long', timeZone: venue.timezone || undefined});
+    if (d !== day) { day = d; out.push(h('h2', {}, d)); }
+    const acts = [];
+    if (r.status === 'pending') acts.push(h('button', {class:'pri', onclick: () => setRes(r.id, 'confirmed')}, _t('Confirmar')));
+    if (r.status === 'confirmed') acts.push(h('button', {onclick: () => setRes(r.id, 'completed')}, _t('Han llegado')));
+    if (r.status !== 'cancelled' && r.status !== 'completed')
+      acts.push(h('button', {class:'bad', onclick: () => { if (confirm(_t('¿Cancelar esta reserva?'))) setRes(r.id, 'cancelled'); }}, _t('Cancelar')));
+    out.push(h('div', {class:'row' + (r.status === 'cancelled' ? ' off' : '')},
+      h('b', {}, hhmm(r.reserved_at)),
+      h('div', {class:'n'}, r.customer_name + ' · ' + r.party_size + (r.party_size === 1 ? _t(' persona') : _t(' personas')),
+        h('div', {class:'mut'}, h('a', {href: 'tel:' + r.customer_phone}, r.customer_phone), r.notes ? ' · ' + r.notes : '')),
+      h('span', {class:'badge'}, RST[r.status]), ...acts));
+  }
+  main().replaceChildren(...out);
+}
+
+// ---------- Idioma del cliente ----------
+const LANGNAME = { es:'Español', en:'English', it:'Italiano', fr:'Français', de:'Deutsch', gl:'Galego' };
+const langName = l => LANGNAME[l] || String(l || '').toUpperCase();
+const foreign = o => !!o.language && o.language !== venue.default_language;
+
+// ---------- Selector de archivos propio (el texto del nativo no se puede traducir) ----------
+function filePick(onFile) {
+  const inp = h('input', {type:'file', accept:'image/png,image/jpeg,image/webp', style:'display:none'});
+  const label = h('span', {class:'mut'}, _t('Ningún archivo seleccionado'));
+  const reset = () => { inp.value = ''; label.textContent = _t('Ningún archivo seleccionado'); };
+  inp.addEventListener('change', () => { const f = inp.files[0]; if (!f) return; label.textContent = f.name; onFile(f); });
+  return { el: h('div', {class:'acts', style:'align-items:center'}, h('button', {type:'button', onclick: () => inp.click()}, _t('Elegir archivo')), label, inp), reset };
+}
+
+// ---------- Imágenes (Supabase Storage) ----------
+const BUCKET = 'venue-media';
+const safeUrl = u => (typeof u === 'string' && /^https:\/\/[^\s"'()<>]+$/.test(u)) ? u : null;
+function resizeImage(file, maxSide, quality) {
+  return new Promise((res, rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      c.toBlob(b => {
+        if (b && b.type === 'image/webp') return res(b);
+        c.toBlob(j => j ? res(j) : rej(new Error('imagen')), 'image/jpeg', quality);
+      }, 'image/webp', quality);
+    };
+    img.onerror = () => rej(new Error('imagen'));
+    img.src = u;
+  });
+}
+async function uploadImage(file, maxSide) {
+  const blob = await resizeImage(file, maxSide, 0.82);
+  if (blob.size > 600000) throw new Error('size');
+  const ext = blob.type === 'image/webp' ? 'webp' : 'jpg';
+  const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2);
+  const path = venue.id + '/' + id + '.' + ext;
+  const r = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
+  if (r.error) throw r.error;
+  return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+function removeImage(url) {
+  const m = typeof url === 'string' && url.match(/\/venue-media\/(.+)$/);
+  if (m) { try { sb.storage.from(BUCKET).remove([decodeURIComponent(m[1])]); } catch (e) {} }
+}
+const uploadErr = e => e && e.message === 'size' ? _t('La imagen pesa demasiado. Prueba con otra más pequeña.') : ((e && e.message) || _t('No se pudo subir la imagen.'));
+function photoButton(p) {
+  const inp = h('input', {type:'file', accept:'image/png,image/jpeg,image/webp', style:'display:none'});
+  const btn = h('button', {type:'button', onclick: () => inp.click()}, p.image_url ? _t('Cambiar foto') : _t('Foto'));
+  inp.addEventListener('change', async () => {
+    const f = inp.files[0]; if (!f) return;
+    btn.disabled = true; btn.textContent = _t('Subiendo…');
+    try {
+      const url = await uploadImage(f, 1000);
+      const r = await sb.from('products').update({ image_url: url }).eq('id', p.id);
+      if (r.error) throw r.error;
+      removeImage(p.image_url);
+    } catch (e) { alert(uploadErr(e)); }
+    loadMenu();
+  });
+  return h('span', {}, btn, inp);
+}
+const headStyle = th => 'display:flex;align-items:center;gap:10px;border-bottom:2px solid ' + th.primary + ';' +
+  (safeUrl(th.cover) ? 'background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.5)),url("' + th.cover + '") center/cover;color:#fff;padding:32px 12px 10px;border-radius:8px' : 'padding-bottom:8px');
+
+// ---------- Impresión de comandas ----------
+const getPrint = () => { try { return JSON.parse(localStorage.getItem('serf_print') || '{}'); } catch (e) { return {}; } };
+const setPrint = p => { try { localStorage.setItem('serf_print', JSON.stringify({ ...getPrint(), ...p })); } catch (e) {} };
+
+// Contenido de la comanda: lista de líneas con estilo, común a la impresión del navegador y a la directa
+function ticketLines(o) {
+  const L = [];
+  const who = o.order_type === 'dine_in' ? _t('MESA ') + o.table_label : (o.order_type === 'pickup' ? _t('RECOGIDA') : _t('REPARTO'));
+  L.push({ s:'title', t: venue.name });
+  L.push({ s:'center', t: _t('COMANDA · ') + new Date(o.created_at).toLocaleString(UIL, { timeZone: venue.timezone || undefined, dateStyle:'short', timeStyle:'short' }) });
+  L.push({ s:'hr' });
+  L.push({ s:'big', t: who });
+  if (foreign(o)) L.push({ s:'boldc', t: _t('Cliente en ') + langName(o.language) });
+  if (o.order_type !== 'dine_in') { if (o.customer_name) L.push({ s:'n', t: o.customer_name }); if (o.customer_phone) L.push({ s:'n', t: o.customer_phone }); }
+  L.push({ s:'hr' });
+  for (const i of o.order_items || []) { L.push({ s:'item', t: i.quantity + ' x ' + i.product_name }); if (i.notes) L.push({ s:'n', t: '  ' + i.notes }); }
+  if (o.notes) { L.push({ s:'hr' }); L.push({ s:'bold', t: _t('NOTA: ') + o.notes }); }
+  L.push({ s:'hr' });
+  L.push({ s:'n', t: _t('Total: ') + money(o.total) + ' · ' + (o.payment_method === 'cash' ? _t('Efectivo') : _t('Tarjeta')) + (o.payment_status === 'paid' ? _t(' (cobrado)') : '') });
+  L.push({ s:'small', t: _t('Comanda interna, no es un ticket fiscal') });
+  return L;
+}
+
+// Impresión por el navegador (cualquier impresora instalada en el equipo)
+function printTicket(o) {
+  const width = parseInt(getPrint().width || '80', 10);
+  const f = document.createElement('iframe');
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.append(f);
+  const d = f.contentDocument;
+  d.open();
+  d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{margin:0}body{margin:0;padding:3mm;width:' + (width - 6) + 'mm;font:13px/1.35 monospace;color:#000}div{word-break:break-word}hr{border:0;border-top:1px dashed #000;margin:6px 0}</style></head><body></body></html>');
+  d.close();
+  const css = { title:'font-weight:bold;text-align:center', center:'text-align:center', big:'font-size:22px;font-weight:bold;text-align:center', boldc:'text-align:center;font-weight:bold', item:'font-size:16px;font-weight:bold', bold:'font-weight:bold', small:'font-size:10px;text-align:center;margin-top:6px' };
+  for (const l of ticketLines(o)) {
+    if (l.s === 'hr') { d.body.append(d.createElement('hr')); continue; }
+    const e = d.createElement('div'); e.textContent = l.t; e.style.cssText = css[l.s] || ''; d.body.append(e);
+  }
+  setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 5000); }, 250);
+}
+
+// Impresión directa con comandos ESC/POS (USB, puerto serie o Bluetooth BLE)
+const CP850 = "\u00c7\u00fc\u00e9\u00e2\u00e4\u00e0\u00e5\u00e7\u00ea\u00eb\u00e8\u00ef\u00ee\u00ec\u00c4\u00c5\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u00ff\u00d6\u00dc\u00f8\u00a3\u00d8\u00d7\u0192\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u00ae\u00ac\u00bd\u00bc\u00a1\u00ab\u00bb\u2591\u2592\u2593\u2502\u2524\u00c1\u00c2\u00c0\u00a9\u2563\u2551\u2557\u255d\u00a2\u00a5\u2510\u2514\u2534\u252c\u251c\u2500\u253c\u00e3\u00c3\u255a\u2554\u2569\u2566\u2560\u2550\u256c\u00a4\u00f0\u00d0\u00ca\u00cb\u00c8\u0131\u00cd\u00ce\u00cf\u2518\u250c\u2588\u2584\u00a6\u00cc\u2580\u00d3\u00df\u00d4\u00d2\u00f5\u00d5\u00b5\u00fe\u00de\u00da\u00db\u00d9\u00fd\u00dd\u00af\u00b4\u00ad\u00b1\u2017\u00be\u00b6\u00a7\u00f7\u00b8\u00b0\u00a8\u00b7\u00b9\u00b3\u00b2\u25a0\u00a0";
+function enc(s) {
+  const out = [];
+  for (const ch of String(s)) {
+    const c = ch.codePointAt(0);
+    if (c < 128) { out.push(c); continue; }
+    const i = CP850.indexOf(ch);
+    if (i >= 0) { out.push(0x80 + i); continue; }
+    if (ch === '€') { out.push(0x45, 0x55, 0x52); continue; }
+    const a = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    out.push(a && a.charCodeAt(0) < 128 ? a.charCodeAt(0) : 0x3F);
+  }
+  return out;
+}
+function wrapText(s, cols) {
+  const out = []; let line = '';
+  for (let w of String(s).split(/\s+/)) {
+    while (w.length > cols) { if (line) { out.push(line); line = ''; } out.push(w.slice(0, cols)); w = w.slice(cols); }
+    if (!w) continue;
+    if (!line) line = w; else if ((line + ' ' + w).length <= cols) line += ' ' + w; else { out.push(line); line = w; }
+  }
+  if (line) out.push(line);
+  return out.length ? out : [''];
+}
+function escpos(o) {
+  const cols = parseInt(getPrint().width || '80', 10) === 58 ? 32 : 48;
+  const B = [0x1B, 0x40, 0x1B, 0x74, 0x02]; // reiniciar y usar la página de códigos 850
+  const put = (txt, o2 = {}) => {
+    const size = o2.size || 0;
+    B.push(0x1B, 0x61, o2.align || 0, 0x1B, 0x45, o2.bold ? 1 : 0, 0x1D, 0x21, size);
+    const cw = (size & 0xF0) ? Math.floor(cols / 2) : cols;
+    for (const ln of wrapText(txt, cw)) B.push(...enc(ln), 0x0A);
+  };
+  for (const l of ticketLines(o)) {
+    if (l.s === 'hr') put('-'.repeat(cols));
+    else if (l.s === 'title') put(l.t, { align: 1, bold: 1 });
+    else if (l.s === 'center' || l.s === 'small') put(l.t, { align: 1 });
+    else if (l.s === 'big') put(l.t, { align: 1, bold: 1, size: 0x11 });
+    else if (l.s === 'boldc') put(l.t, { align: 1, bold: 1 });
+    else if (l.s === 'item') put(l.t, { bold: 1, size: 0x01 });
+    else if (l.s === 'bold') put(l.t, { bold: 1 });
+    else put(l.t);
+  }
+  B.push(0x1B, 0x61, 0, 0x1B, 0x45, 0, 0x1D, 0x21, 0, 0x1B, 0x64, 0x04, 0x1D, 0x56, 0x42, 0x00); // avanzar y cortar
+  return B;
+}
+
+const PR = { m: null, port: null, dev: null, ep: null, chr: null, label: '', tried: false };
+const BLE_SERVICES = ['000018f0-0000-1000-8000-00805f9b34fb', '0000ff00-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '0000ffe0-0000-1000-8000-00805f9b34fb', '0000fee7-0000-1000-8000-00805f9b34fb'];
+const unsupported = () => new Error(_t('Este navegador no permite este tipo de conexión. Prueba con Chrome o Edge.'));
+const notConnected = () => new Error(_t('La impresora no está conectada. Pulsa "Conectar impresora".'));
+const errMsg = e => (e && e.name === 'NotFoundError') ? _t('No se seleccionó ninguna impresora.') : ((e && e.message) || String(e));
+let lastStat = null, pstat = null;
+function setPStatus(m, bad) {
+  lastStat = { m, bad: !!bad };
+  if (pstat) { pstat.textContent = m; pstat.style.color = bad ? 'var(--bad)' : 'var(--ok)'; }
+}
+async function openSerial(port) {
+  try { await port.open({ baudRate: parseInt(getPrint().baud || '9600', 10) }); } catch (e) { if (e.name !== 'InvalidStateError') throw e; }
+  PR.m = 'serial'; PR.port = port; PR.label = 'COM';
+}
+async function openUsb(dev) {
+  await dev.open();
+  if (!dev.configuration) await dev.selectConfiguration(1);
+  for (const itf of dev.configuration.interfaces) {
+    for (const alt of itf.alternates) {
+      const ep = alt.endpoints.find(e => e.direction === 'out' && e.type === 'bulk');
+      if (!ep) continue;
+      try { await dev.claimInterface(itf.interfaceNumber); } catch (e) { if (e.name !== 'InvalidStateError') throw e; }
+      if (alt.alternateSetting) await dev.selectAlternateInterface(itf.interfaceNumber, alt.alternateSetting);
+      PR.m = 'usb'; PR.dev = dev; PR.ep = ep.endpointNumber; PR.label = dev.productName || 'USB';
+      return;
+    }
+  }
+  throw new Error(_t('No se encontró ninguna salida de datos en el dispositivo USB.'));
+}
+async function connectPrinter(m) {
+  if (m === 'serial') {
+    if (!navigator.serial) throw unsupported();
+    await openSerial(await navigator.serial.requestPort());
+  } else if (m === 'usb') {
+    if (!navigator.usb) throw unsupported();
+    await openUsb(await navigator.usb.requestDevice({ filters: [] }));
+  } else if (m === 'ble') {
+    if (!navigator.bluetooth) throw unsupported();
+    const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
+    const srv = await dev.gatt.connect();
+    let chr = null;
+    for (const svc of await srv.getPrimaryServices()) {
+      for (const c of await svc.getCharacteristics()) { if (c.properties.write || c.properties.writeWithoutResponse) { chr = c; break; } }
+      if (chr) break;
+    }
+    if (!chr) throw new Error(_t('No se encontró en la impresora un canal de escritura compatible.'));
+    PR.m = 'ble'; PR.chr = chr; PR.label = dev.name || 'BLE';
+  }
+}
+async function autoConnect(m) {
+  if (PR.tried || m === 'browser' || m === 'ble') return;
+  PR.tried = true;
+  try {
+    if (m === 'serial' && navigator.serial) { const ps = await navigator.serial.getPorts(); if (ps[0]) { await openSerial(ps[0]); setPStatus(_t('Impresora conectada: ') + PR.label); } }
+    if (m === 'usb' && navigator.usb) { const ds = await navigator.usb.getDevices(); if (ds[0]) { await openUsb(ds[0]); setPStatus(_t('Impresora conectada: ') + PR.label); } }
+  } catch (e) { setPStatus(errMsg(e), true); }
+}
+async function sendRaw(m, bytes) {
+  const data = new Uint8Array(bytes);
+  if (PR.m !== m) throw notConnected();
+  if (m === 'serial') {
+    if (!PR.port || !PR.port.writable) throw notConnected();
+    const w = PR.port.writable.getWriter();
+    try { await w.write(data); } finally { w.releaseLock(); }
+  } else if (m === 'usb') {
+    if (!PR.dev || !PR.dev.opened) throw notConnected();
+    await PR.dev.transferOut(PR.ep, data);
+  } else if (m === 'ble') {
+    if (!PR.chr || !PR.chr.service.device.gatt.connected) throw notConnected();
+    for (let i = 0; i < data.length; i += 20) {
+      const part = data.slice(i, i + 20);
+      if (PR.chr.properties.writeWithoutResponse) await PR.chr.writeValueWithoutResponse(part); else await PR.chr.writeValue(part);
+      await new Promise(r => setTimeout(r, 12));
+    }
+  }
+}
+async function printOrder(o) {
+  const m = getPrint().method || 'browser';
+  if (m === 'browser') { printTicket(o); return; }
+  try { await sendRaw(m, escpos(o)); setPStatus(_t('Comanda enviada a la impresora.')); }
+  catch (e) { setPStatus(errMsg(e), true); }
+}
+const sampleOrder = () => ({ order_type:'dine_in', table_label:'1', created_at: new Date().toISOString(), order_items:[{ quantity:1, product_name:'Test' }, { quantity:2, product_name:'Café ñ ¿? ¡! àèìòù üß €' }], notes:'Test', total:3.5, payment_method:'cash', payment_status:'pending', language: venue.default_language });
+
+const METHODS = [['browser', 'Impresora instalada en este equipo (navegador)'], ['usb', 'USB directo'], ['serial', 'Puerto serie o Bluetooth clásico'], ['ble', 'Bluetooth (BLE)']];
+const HINTS = {
+  browser: 'Usa la impresora instalada en Windows, Mac o Linux. Para imprimir sin diálogo, abre Chrome con --kiosk-printing.',
+  usb: 'Conecta la impresora por USB. Funciona con Chrome o Edge en Android, ChromeOS, Linux y Windows (en Windows puede requerir el controlador WinUSB). No funciona en iPhone ni iPad.',
+  serial: 'Para impresoras que aparecen como puerto COM (USB con adaptador serie o Bluetooth emparejado en el equipo). Solo en Chrome o Edge de ordenador.',
+  ble: 'Para impresoras Bluetooth de bajo consumo (BLE), habituales en los modelos pequeños de 58 mm. Chrome o Edge en Android y ordenador. Hay que volver a conectarla cada vez que se recarga la página.'
+};
+function printBar() {
+  const c = getPrint(), m = c.method || 'browser';
+  const auto = h('input', {type:'checkbox', style:'width:auto'}); auto.checked = !!c.auto;
+  auto.addEventListener('change', () => setPrint({ auto: auto.checked }));
+  const w = h('select', {style:'width:auto', 'aria-label':_t('Ancho del papel')}, ['80', '58'].map(x => { const o = h('option', {value:x}, x + ' mm'); if ((c.width || '80') === x) o.selected = true; return o; }));
+  w.addEventListener('change', () => setPrint({ width: w.value }));
+  const meth = h('select', {style:'width:auto', 'aria-label':_t('Método de impresión')}, METHODS.map(([k, n]) => { const o = h('option', {value:k}, _t(n)); if (k === m) o.selected = true; return o; }));
+  meth.addEventListener('change', () => { setPrint({ method: meth.value }); drawOrders(); });
+  const stat = h('span', {style:'font-size:.9rem'}); pstat = stat;
+  if (lastStat) { stat.textContent = lastStat.m; stat.style.color = lastStat.bad ? 'var(--bad)' : 'var(--ok)'; }
+  const row2 = [h('span', {class:'mut'}, _t('Método:')), meth];
+  if (m === 'serial') {
+    const bd = h('select', {style:'width:auto', 'aria-label':_t('Velocidad (baudios):')}, ['9600', '19200', '38400', '57600', '115200'].map(x => { const o = h('option', {value:x}, x); if ((c.baud || '9600') === x) o.selected = true; return o; }));
+    bd.addEventListener('change', () => setPrint({ baud: bd.value }));
+    row2.push(h('span', {class:'mut'}, _t('Velocidad (baudios):')), bd);
+  }
+  if (m !== 'browser') {
+    row2.push(h('button', {class:'pri', onclick: async () => {
+      try { await connectPrinter(m); setPStatus(_t('Impresora conectada: ') + PR.label); } catch (e) { setPStatus(errMsg(e), true); }
+    }}, _t('Conectar impresora')));
+    autoConnect(m);
+  }
+  row2.push(h('button', {onclick: () => printOrder(sampleOrder())}, _t('Imprimir prueba')), stat);
+  return h('div', {style:'margin-bottom:12px'},
+    h('div', {class:'acts', style:'align-items:center'},
+      h('label', {style:'display:flex;gap:8px;align-items:center'}, auto, _t('Imprimir los pedidos nuevos automáticamente en este dispositivo')),
+      h('span', {class:'mut'}, _t('Papel:')), w),
+    h('div', {class:'acts', style:'align-items:center;margin-top:8px'}, ...row2),
+    h('div', {class:'mut', style:'margin-top:6px'}, _t(HINTS[m])));
+}
+const printed = new Set(), notified = new Set();
+async function autoPrint(id) {
+  if (!getPrint().auto || printed.has(id)) return;
+  printed.add(id);
+  const { data } = await sb.from('orders').select('*, order_items(*)').eq('id', id).maybeSingle();
+  if (data) printOrder(data);
+}
+
+// ---------- Ajustes del local ----------
+const COUNTRIES = {
+  ES: [_t('España'), 'EUR', 'es-ES', ['Europe/Madrid', 'Atlantic/Canary']],
+  IT: [_t('Italia'), 'EUR', 'it-IT', ['Europe/Rome']],
+  US: [_t('Estados Unidos'), 'USD', 'en-US', ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu']],
+  MX: [_t('México'), 'MXN', 'es-MX', ['America/Mexico_City', 'America/Cancun', 'America/Tijuana', 'America/Hermosillo']],
+  CO: ['Colombia', 'COP', 'es-CO', ['America/Bogota']],
+  PE: [_t('Perú'), 'PEN', 'es-PE', ['America/Lima']],
+  VE: ['Venezuela', 'USD', 'es-VE', ['America/Caracas']]
+};
+// ---------- Cobro con tarjeta (Stripe) ----------
+const STRIPE_UI_COUNTRIES = ['ES', 'IT', 'US', 'MX'];
+async function callPayments(body) {
+  const r = await sb.functions.invoke('payments', { body });
+  if (r.error) {
+    let m = r.error.message;
+    try { const j = await r.error.context.json(); if (j && j.error) m = j.error; } catch (e) {}
+    throw new Error(m);
+  }
+  return r.data;
+}
+async function renderStripe(box) {
+  const note = txt => box.replaceChildren(h('p', {class:'mut'}, txt));
+  const na = _t('El cobro con tarjeta todavía no está disponible en el país de tu local. Tus clientes pueden pagar en efectivo.');
+  if (!STRIPE_UI_COUNTRIES.includes(venue.country)) { note(na); return; }
+  note(_t('Cargando…'));
+  let st;
+  try { st = await callPayments({ action: 'status', venue_id: venue.id }); }
+  catch (e) { box.replaceChildren(h('p', {style:'color:var(--bad)'}, e.message)); return; }
+  if (!st.available) { note(na); return; }
+  const chk = h('input', {type:'checkbox', style:'width:auto'});
+  chk.checked = !!venue.accepts_card && !!st.charges_enabled; chk.disabled = !st.charges_enabled;
+  chk.addEventListener('change', async () => {
+    const r = await sb.from('venues').update({ accepts_card: chk.checked }).eq('id', venue.id);
+    if (r.error) { alert(r.error.message); chk.checked = !chk.checked; return; }
+    venue.accepts_card = chk.checked;
+  });
+  const go = st.charges_enabled
+    ? h('a', {href:'https://dashboard.stripe.com/', target:'_blank', rel:'noopener'}, _t('Abrir mi panel de Stripe'))
+    : h('button', {class:'pri', onclick: async () => {
+        try { const d = await callPayments({ action: 'onboard', venue_id: venue.id }); if (d && d.url) location.href = d.url; }
+        catch (e) { alert(e.message); }
+      }}, st.connected ? _t('Continuar la configuración en Stripe') : _t('Conectar con Stripe'));
+  box.replaceChildren(
+    h('p', {class:'mut'}, _t('Los clientes pagan con tarjeta y el dinero va directamente a la cuenta de Stripe de tu local. SERF no recibe ni gestiona ese dinero.')),
+    h('p', {}, h('b', {}, st.charges_enabled ? _t('Stripe conectado: ya puedes cobrar con tarjeta.') : (st.connected ? _t('Falta completar la configuración en Stripe.') : _t('Todavía no has conectado Stripe.')))),
+    h('div', {class:'acts'}, go),
+    h('label', {style:'display:flex;gap:8px;align-items:center;margin-top:12px'}, chk, _t('Aceptar pago con tarjeta en mi carta')));
+}
+
+const PANEL_VERSION = '2026-11-24 · tarjeta';
+function drawSettings() {
+  const stripeBox = h('div'); renderStripe(stripeBox);
+  const cs = h('select', {}, [h('option', {value:''}, _t('Elige tu país')),
+    ...Object.entries(COUNTRIES).map(([k, v]) => { const o = h('option', {value:k}, v[0]); if (k === venue.country) o.selected = true; return o; })]);
+  const cur = h('select', {}, ['EUR', 'USD', 'MXN', 'COP', 'PEN', 'VES'].map(c => { const o = h('option', {value:c}, c); if (c === venue.currency) o.selected = true; return o; }));
+  const tz = h('select');
+  const fillTz = (code, sel) => {
+    const list = COUNTRIES[code] ? COUNTRIES[code][3] : [sel || 'Europe/Madrid'];
+    tz.replaceChildren(...list.map(z => { const o = h('option', {value:z}, z.replace('_', ' ')); if (z === sel) o.selected = true; return o; }));
+  };
+  fillTz(venue.country, venue.timezone);
+  cs.addEventListener('change', () => {
+    const c = COUNTRIES[cs.value]; if (!c) return;
+    cur.value = c[1]; fillTz(cs.value, c[3][0]);
+  });
+  const L = 'display:block;margin:14px 0 4px;font-weight:600';
+  main().replaceChildren(h('div', {style:'max-width:520px'},
+    h('p', {class:'mut'}, _t('Estos ajustes controlan la moneda, el formato de los precios y la zona horaria de las reservas. En Venezuela puedes elegir dólares (USD) o bolívares (VES).')),
+    h('label', {style:L}, _t('País del local')), cs,
+    h('label', {style:L}, _t('Moneda')), cur,
+    h('label', {style:L}, _t('Zona horaria')), tz,
+    h('div', {class:'acts'}, h('button', {class:'pri', onclick: async () => {
+      if (!COUNTRIES[cs.value]) { alert(_t('Elige el país del local.')); return; }
+      const row = { country: cs.value, currency: cur.value, timezone: tz.value, locale: COUNTRIES[cs.value][2] };
+      const r = await sb.from('venues').update(row).eq('id', venue.id);
+      if (r.error) { alert(r.error.message); return; }
+      Object.assign(venue, row); alert(_t('Ajustes guardados.'));
+    }}, _t('Guardar'))),
+    h('h2', {}, _t('Cobro con tarjeta (Stripe)')), stripeBox,
+    h('p', {class:'mut', style:'margin-top:28px'}, 'SERF panel · ' + PANEL_VERSION)));
+}
+
+// ---------- Datos legales ----------
+function drawLegal() {
+  const f = (v, max) => { const e = h('input', {type:'text', maxlength: String(max)}); e.value = v || ''; return e; };
+  const n = f(venue.legal_name, 150), t = f(venue.legal_tax_id, 20), a = f(venue.legal_address, 250), m = f(venue.legal_email, 120);
+  const ph = h('input', {type:'text', placeholder:_t('Teléfono tal y como lo escribió el cliente')});
+  const L = 'display:block;margin:14px 0 4px;font-weight:600';
+  main().replaceChildren(h('div', {style:'max-width:520px'},
+    h('p', {class:'mut'}, _t('Tu local es el responsable de los datos de sus clientes. Estos datos se muestran en el aviso de privacidad de tu menú.')),
+    h('label', {style:L}, _t('Razón social o nombre del titular')), n,
+    h('label', {style:L}, _t('NIF / CIF')), t,
+    h('label', {style:L}, _t('Domicilio')), a,
+    h('label', {style:L}, _t('Email de contacto para protección de datos')), m,
+    h('div', {class:'acts'}, h('button', {class:'pri', onclick: async () => {
+      if (m.value.trim() && !/^\S+@\S+\.\S+$/.test(m.value.trim())) { alert(_t('Revisa el email.')); return; }
+      const row = { legal_name: n.value.trim() || null, legal_tax_id: t.value.trim() || null, legal_address: a.value.trim() || null, legal_email: m.value.trim() || null };
+      const r = await sb.from('venues').update(row).eq('id', venue.id);
+      if (r.error) { alert(r.error.message); return; }
+      Object.assign(venue, row); alert(_t('Datos legales guardados.'));
+    }}, _t('Guardar'))),
+    h('h2', {}, _t('Atender una solicitud de borrado')),
+    h('p', {class:'mut'}, _t('Si un cliente pide que borres sus datos, escribe su teléfono: se anonimizan sus pedidos y se eliminan sus reservas.')),
+    ph,
+    h('div', {class:'acts'}, h('button', {class:'bad', onclick: async () => {
+      if (!ph.value.trim()) { alert(_t('Escribe el teléfono.')); return; }
+      if (!confirm(_t('¿Borrar los datos de este cliente? No se puede deshacer.'))) return;
+      const r = await sb.rpc('erase_customer_data', { p_venue: venue.id, p_phone: ph.value });
+      if (r.error) { alert(r.error.message); return; }
+      alert(_t('Registros anonimizados o eliminados: ') + r.data); ph.value = '';
+    }}, _t('Borrar datos de este cliente')))));
+}
+
+// ---------- Diseño ----------
+const FONTS = {
+  sans:[_t('Moderna'),'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif'],
+  serif:[_t('Clásica'),'Georgia,"Times New Roman",serif'],
+  round:[_t('Redondeada'),'ui-rounded,"SF Pro Rounded",Nunito,"Segoe UI",system-ui,sans-serif']
+};
+function lum(hex) {
+  const n = parseInt(hex.slice(1), 16), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); };
+  return .2126 * f(n >> 16) + .7152 * f((n >> 8) & 255) + .0722 * f(n & 255);
+}
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+function fileToLogo(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, 256 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); res(c.toDataURL('image/webp', 0.85));
+    };
+    img.onerror = () => rej(new Error('imagen'));
+    img.src = u;
+  });
+}
+function drawDesign() {
+  let origCover = (venue.theme || {}).cover || null;
+  const th = Object.assign({primary:'#1f6feb', background:'#ffffff', text:'#1c1b1a', font:'sans', logo:null}, venue.theme || {});
+  const LBL = 'display:block;margin:14px 0 4px;font-weight:600';
+  const prev = h('div', {class:'card'}), warn = h('div', {class:'mut', style:'margin-top:8px'});
+  const color = v => { const e = h('input', {type:'color'}); e.value = v; e.addEventListener('input', upd); return e; };
+  const cp = color(th.primary), cb = color(th.background), ct = color(th.text);
+  const nameI = h('input', {type:'text', maxlength:'120'}); nameI.value = venue.name; nameI.addEventListener('input', upd);
+  const fs = h('select', {}, Object.entries(FONTS).map(([k, v]) => { const o = h('option', {value:k}, v[0]); if (k === th.font) o.selected = true; return o; }));
+  fs.addEventListener('change', upd);
+  const logoPick = filePick(async f => {
+    try {
+      const d = await fileToLogo(f);
+      if (d.length > 150000) { alert(_t('El logo pesa demasiado. Prueba con una imagen más sencilla.')); return; }
+      th.logo = d; upd();
+    } catch (e) { alert(_t('No se pudo leer la imagen.')); }
+  });
+  const coverPick = filePick(async f => {
+    try { th.cover = await uploadImage(f, 1600); upd(); } catch (e) { alert(uploadErr(e)); }
+  });
+  function upd() {
+    th.primary = cp.value; th.background = cb.value; th.text = ct.value; th.font = fs.value;
+    const onp = lum(th.primary) > .4 ? '#000' : '#fff';
+    prev.style.cssText = 'margin-top:14px;background:' + th.background + ';color:' + th.text + ';font-family:' + FONTS[th.font][1];
+    prev.replaceChildren(
+      h('div', {style: headStyle(th)},
+        th.logo ? h('img', {src: th.logo, alt:'', style:'height:40px;max-width:120px;object-fit:contain'}) : null,
+        h('b', {style:'font-size:1.1rem'}, nameI.value || _t('Nombre del local'))),
+      h('div', {style:'display:flex;align-items:center;gap:10px;padding:10px 0'},
+        h('div', {style:'flex:1'}, h('b', {}, _t('Pulpo a feira')), h('div', {style:'opacity:.65;font-size:.9rem'}, _t('Con patata y pimentón'))),
+        h('b', {}, '16,00 €'),
+        h('span', {style:'background:' + th.primary + ';color:' + onp + ';border-radius:10px;padding:6px 12px'}, '+')));
+    const r = ratio(th.text, th.background);
+    warn.textContent = r < 4.5 ? _t('Aviso: el texto y el fondo tienen poco contraste (') + r.toFixed(1) + _t(':1) y puede costar leerlo.') : '';
+    warn.style.color = r < 4.5 ? 'var(--bad)' : '';
+  }
+  const LANGS = [['es', 'Español'], ['en', 'English'], ['it', 'Italiano'], ['fr', 'Français'], ['de', 'Deutsch'], ['gl', 'Galego']];
+  const lc = LANGS.map(([k, t]) => { const c = h('input', {type:'checkbox', style:'width:auto'}); c.checked = venue.languages.includes(k); return [k, t, c]; });
+  const dl = h('select', {}, LANGS.map(([k, t]) => { const o = h('option', {value:k}, t); if (k === venue.default_language) o.selected = true; return o; }));
+  main().replaceChildren(h('div', {style:'max-width:520px'},
+    h('label', {style:LBL}, _t('Nombre del local')), nameI,
+    h('label', {style:LBL}, _t('Logo (PNG, JPG o WebP)')), logoPick.el,
+    h('button', {style:'margin-top:8px', onclick: () => { th.logo = null; logoPick.reset(); upd(); }}, _t('Quitar logo')),
+    h('label', {style:LBL}, _t('Imagen de portada (fondo de la cabecera del menú)')), coverPick.el,
+    h('button', {style:'margin-top:8px', onclick: () => { th.cover = null; coverPick.reset(); upd(); }}, _t('Quitar portada')),
+    h('label', {style:LBL}, _t('Color principal (botones y líneas)')), cp,
+    h('label', {style:LBL}, _t('Color de fondo')), cb,
+    h('label', {style:LBL}, _t('Color del texto')), ct,
+    h('label', {style:LBL}, _t('Tipografía')), fs,
+    h('label', {style:LBL}, _t('Idioma principal de la carta')), dl,
+    h('label', {style:LBL}, _t('Idiomas disponibles para el cliente')),
+    ...lc.map(([k, t, c]) => h('label', {style:'display:flex;gap:8px;align-items:center;padding:4px 0'}, c, t)),
+    h('h2', {}, _t('Vista previa')), prev, warn,
+    h('div', {class:'acts'}, h('button', {class:'pri', onclick: async () => {
+      const name = nameI.value.trim() || venue.name;
+      const langs = lc.filter(([k, t, c]) => c.checked).map(([k]) => k).filter(k => k !== dl.value);
+      langs.unshift(dl.value);
+      const r = await sb.from('venues').update({ name, theme: th, languages: langs, default_language: dl.value }).eq('id', venue.id);
+      if (r.error) { alert(r.error.message); return; }
+      venue.name = name; venue.theme = th; venue.languages = langs; venue.default_language = dl.value;
+      if (origCover && origCover !== th.cover) removeImage(origCover);
+      origCover = th.cover || null;
+      document.querySelector('header h1').textContent = name;
+      alert(_t('Diseño guardado. Ya se ve en el menú de tus clientes.'));
+    }}, _t('Guardar diseño')))));
+  upd();
+}
+
+// ---------- Mesas y QR ----------
+let tables = [];
+async function loadQR() {
+  const { data } = await sb.from('venue_tables').select('*').eq('venue_id', venue.id);
+  tables = (data || []).sort((a, b) => a.label.localeCompare(b.label, undefined, {numeric: true}));
+  if (tab === 'qr') drawQR();
+}
+// Dibuja el QR como SVG a partir de los módulos de la librería
+function qrSvg(text, label) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(), m = 2, ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', (-m) + ' ' + (-m) + ' ' + (n + 2 * m) + ' ' + (n + 2 * m));
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', label);
+  const bg = document.createElementNS(ns, 'rect');
+  bg.setAttribute('x', -m); bg.setAttribute('y', -m);
+  bg.setAttribute('width', n + 2 * m); bg.setAttribute('height', n + 2 * m); bg.setAttribute('fill', '#fff');
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+  const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); p.setAttribute('fill', '#000');
+  svg.append(bg, p);
+  return svg;
+}
+function drawQR() {
+  const base = new URL('menu.html', location.href).href;
+  const bar = h('div', {class:'acts noprint'},
+    h('button', {class:'pri', onclick: addTables}, _t('+ Mesas')),
+    h('button', {onclick: () => window.print()}, _t('Imprimir QR')));
+  const cards = tables.map(t => {
+    const url = base + '?v=' + encodeURIComponent(venue.slug) + '&t=' + t.code;
+    return h('div', {class:'qrc' + (t.active ? '' : ' off')},
+      h('div', {class:'qv'}, venue.name),
+      qrSvg(url, _t('QR de la mesa ') + t.label),
+      h('div', {class:'qt'}, "Mesa " + t.label),
+      h('div', {class:'qs'}, 'Escanea para ver la carta y pedir / Scan to order'),
+      h('div', {class:'acts noprint'},
+        h('button', {onclick: async () => {
+          const r = await sb.from('venue_tables').update({active: !t.active}).eq('id', t.id);
+          if (r.error) alert(r.error.message); loadQR();
+        }}, t.active ? _t('Desactivar') : _t('Activar')),
+        h('button', {class:'bad', onclick: async () => {
+          if (!confirm(_t('¿Borrar la mesa ') + t.label + _t('? Su QR impreso dejará de funcionar.'))) return;
+          const r = await sb.from('venue_tables').delete().eq('id', t.id);
+          if (r.error) alert(r.error.message); loadQR();
+        }}, _t('Borrar'))),
+      h('a', {class:'noprint mut', href: url, target:'_blank', rel:'noopener'}, _t('Abrir enlace')));
+  });
+  main().replaceChildren(bar, tables.length ? h('div', {class:'qgrid'}, cards)
+    : h('p', {class:'empty'}, _t('Aún no hay mesas. Pulsa "+ Mesas" para crear la primera.')));
+}
+function addTables() {
+  form(_t('Añadir mesas'), [
+    { key:'n', label:_t('Cuántas mesas quieres crear'), value:'1' },
+    { key:'pre', label:_t('Nombre común (opcional, p. ej. Terraza)'), value:'' }
+  ], async v => {
+    const n = parseInt(v.n, 10);
+    if (!(n >= 1 && n <= 100)) { alert(_t('Escribe un número entre 1 y 100.')); return false; }
+    const pre = v.pre.trim(), px = pre ? pre + ' ' : '';
+    const nums = tables.filter(t => t.label.startsWith(px)).map(t => parseInt(t.label.slice(px.length), 10)).filter(x => !isNaN(x));
+    const start = Math.max(0, ...nums) + 1;
+    const rows = Array.from({length: n}, (_, i) => ({ venue_id: venue.id, label: px + (start + i) }));
+    const r = await sb.from('venue_tables').insert(rows);
+    if (r.error) { alert(r.error.message); return false; }
+    loadQR();
+  });
+}
+
+// ---------- Ventas ----------
+async function loadSales() {
+  const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - (range - 1));
+  const { data } = await sb.from('orders').select('total, payment_method, order_items(product_name, quantity, unit_price)')
+    .eq('venue_id', venue.id).neq('status', 'cancelled').gte('created_at', since.toISOString());
+  if (tab !== 'sales') return;
+  const os = data || [];
+  const sum = os.reduce((s, o) => s + Number(o.total), 0);
+  const by = { cash: 0, card: 0 }, top = {};
+  for (const o of os) {
+    by[o.payment_method] += Number(o.total);
+    for (const i of o.order_items || []) {
+      const t = top[i.product_name] || (top[i.product_name] = { q: 0, m: 0 });
+      t.q += i.quantity; t.m += i.quantity * Number(i.unit_price);
+    }
+  }
+  const ranking = Object.entries(top).sort((a, b) => b[1].q - a[1].q).slice(0, 8);
+  const sel = h('select', {style:'max-width:200px', 'aria-label':_t('Periodo'), onchange: e => { range = +e.target.value; loadSales(); }},
+    [[1, _t('Hoy')], [7, _t('Últimos 7 días')], [30, _t('Últimos 30 días')]].map(([v, t]) => { const o = h('option', {value: v}, t); if (v === range) o.selected = true; return o; }));
+  const k = (t, v) => h('div', {class:'card'}, h('span', {class:'mut'}, t), h('b', {}, v));
+  main().replaceChildren(sel,
+    h('div', {class:'kpi'}, k(_t('Ventas'), money(sum)), k(_t('Pedidos'), String(os.length)), k(_t('Ticket medio'), money(os.length ? sum / os.length : 0)),
+      k(_t('Efectivo'), money(by.cash)), k(_t('Tarjeta'), money(by.card))),
+    h('h2', {}, _t('Lo más vendido')),
+    ranking.length ? h('div', {}, ranking.map(([n, t]) => h('div', {class:'row'}, h('div', {class:'n'}, n), h('span', {class:'mut'}, t.q + _t(' uds')), h('b', {}, money(t.m)))))
+      : h('p', {class:'empty'}, _t('Aún no hay ventas en este periodo.')));
+}
+
+(async () => {
+  const { data } = await sb.auth.getSession();
+  data.session ? boot() : loginView();
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

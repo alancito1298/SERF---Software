@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Privacy</title>
+<style>
+body{margin:0;color:#1c1b1a;background:#fff;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.4rem;margin:0 0 4px}h2{font-size:1.05rem;margin:22px 0 4px}
+.mut{color:#6a6862;font-size:.9rem}
+.langs{display:flex;gap:14px;font-size:.9rem;margin-bottom:14px}
+a{color:#1c1b1a}
+</style>
+</head>
+<body>
+<main id="m"><p class="mut">…</p></main>
+<script src="supabase-2.45.4.js"></script>
+<script src="config.js"></script>
+<script>
+const m = document.getElementById('m');
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) e.setAttribute(k, v);
+  for (const c of kids.flat()) if (c != null) e.append(c);
+  return e;
+}
+// Autoridad de control y marco legal por país (textos redactados para revisión por un abogado local)
+const AUTH = {
+  ES: ['Agencia Española de Protección de Datos (AEPD)', 'https://www.aepd.es'],
+  IT: ['Garante per la protezione dei dati personali', 'https://www.garanteprivacy.it'],
+  MX: ['Secretaría Anticorrupción y Buen Gobierno', null],
+  CO: ['Superintendencia de Industria y Comercio (SIC)', 'https://www.sic.gov.co'],
+  PE: ['Autoridad Nacional de Protección de Datos Personales', 'https://www.gob.pe/institucion/anpd']
+};
+const MAP = { ES: ['rgpd', 'rgpd'], IT: ['rgpd', 'rgpd'], MX: ['arco', 'arco'], PE: ['pe', 'arco'], CO: ['co', 'co'], US: ['us', 'us'], VE: ['ve', 've'] };
+const S = {
+  es: {
+    title: 'Protección de datos', respH: 'Responsable', contact: 'Contacto', pend: 'dato pendiente de completar por el local',
+    whatH: 'Qué datos se recogen y para qué',
+    what: 'Si pides desde tu mesa no se recogen datos personales, salvo lo que escribas en las notas. Si haces una reserva o un pedido a distancia, se recogen tu nombre y tu teléfono para gestionarlo y poder contactarte si hace falta.',
+    basisH: 'Base jurídica',
+    basis: {
+      rgpd: 'Gestionar tu pedido o reserva, que es la relación que solicitas al local (art. 6.1.b del RGPD).',
+      arco: 'Gestionar tu pedido o reserva, y tu consentimiento al enviar el formulario.',
+      co: 'Al enviar el formulario, autorizas de forma previa, expresa e informada el tratamiento de tus datos (nombre y teléfono) para gestionar tu pedido o reserva. Puedes revocar la autorización en cualquier momento.',
+      pe: 'Al enviar el formulario, das tu consentimiento libre, previo, expreso e informado para el tratamiento de tus datos (nombre y teléfono) con el fin de gestionar tu pedido o reserva.',
+      us: 'Usamos tus datos solo para gestionar tu pedido o reserva.',
+      ve: 'Usamos tus datos solo para gestionar tu pedido o reserva.'
+    },
+    recH: 'Destinatarios',
+    rec: 'Los datos se alojan en la plataforma SERF, que actúa como encargada del tratamiento por cuenta del local, y en los proveedores de infraestructura que esta utiliza. No se venden ni se ceden a terceros salvo obligación legal. Si pagas con tarjeta, el pago lo procesa Stripe en la cuenta del local; SERF no recibe ni almacena los datos de tu tarjeta.',
+    retH: 'Conservación', ret: 'Tu nombre y tu teléfono se eliminan automáticamente a los 60 días.',
+    rightsH: 'Tus derechos',
+    rights: {
+      rgpd: 'Puedes pedir el acceso, la rectificación, la supresión, la oposición, la limitación o la portabilidad de tus datos escribiendo al contacto indicado arriba.',
+      arco: 'Puedes ejercer tus derechos ARCO (acceso, rectificación, cancelación y oposición) escribiendo al contacto indicado arriba.',
+      co: 'Como titular, puedes conocer, actualizar, rectificar y suprimir tus datos y revocar la autorización escribiendo al contacto indicado arriba.',
+      us: 'Puedes pedir al local que te informe de qué datos tiene sobre ti y que los elimine escribiendo al contacto indicado arriba. Según tu estado de residencia, la ley puede darte derechos adicionales.',
+      ve: 'Puedes pedir al local que te informe de qué datos tiene sobre ti y que los corrija o elimine escribiendo al contacto indicado arriba. La Constitución venezolana reconoce el derecho de hábeas data (art. 28).'
+    },
+    auth: 'Si no te atienden correctamente, puedes reclamar ante ',
+    usAuth: 'Si no estás conforme con la respuesta, puedes contactar con la fiscalía general (attorney general) de tu estado.'
+  },
+  en: {
+    title: 'Data protection', respH: 'Controller', contact: 'Contact', pend: 'detail pending completion by the venue',
+    whatH: 'What data is collected and why',
+    what: 'If you order from your table, no personal data is collected, other than what you write in the notes. If you make a reservation or an order from a distance, your name and phone number are collected to handle it and to contact you if needed.',
+    basisH: 'Legal basis',
+    basis: {
+      rgpd: 'To handle your order or reservation, which is the relationship you request from the venue (Art. 6.1.b GDPR).',
+      arco: 'To handle your order or reservation, and your consent when you submit the form.',
+      co: 'By submitting the form, you give your prior, express and informed authorisation to process your data (name and phone number) to handle your order or reservation. You may revoke this authorisation at any time.',
+      pe: 'By submitting the form, you give your free, prior, express and informed consent to process your data (name and phone number) in order to handle your order or reservation.',
+      us: 'We use your data only to handle your order or reservation.',
+      ve: 'We use your data only to handle your order or reservation.'
+    },
+    recH: 'Recipients',
+    rec: 'The data is hosted on the SERF platform, which acts as a processor on behalf of the venue, and with the infrastructure providers it uses. It is not sold or disclosed to third parties unless legally required. If you pay by card, the payment is processed by Stripe in the venue’s account; SERF does not receive or store your card data.',
+    retH: 'Retention', ret: 'Your name and phone number are automatically deleted after 60 days.',
+    rightsH: 'Your rights',
+    rights: {
+      rgpd: 'You may request access, rectification, erasure, objection, restriction or portability of your data by writing to the contact above.',
+      arco: 'You may exercise your ARCO rights (access, rectification, cancellation and objection) by writing to the contact above.',
+      co: 'As a data subject, you may know, update, rectify and delete your data and revoke your authorisation by writing to the contact above.',
+      us: 'You may ask the venue to tell you what data it holds about you and to delete it by writing to the contact above. Depending on your state of residence, the law may give you additional rights.',
+      ve: 'You may ask the venue to tell you what data it holds about you and to correct or delete it by writing to the contact above. The Venezuelan Constitution recognises the right of habeas data (Art. 28).'
+    },
+    auth: 'If you are not properly attended to, you may complain to ',
+    usAuth: 'If you are not satisfied with the response, you may contact your state’s attorney general.'
+  },
+  it: {
+    title: 'Protezione dei dati', respH: 'Titolare del trattamento', contact: 'Contatto', pend: 'dato da completare a cura del locale',
+    whatH: 'Quali dati vengono raccolti e perché',
+    what: 'Se ordini dal tuo tavolo non vengono raccolti dati personali, a parte quanto scrivi nelle note. Se fai una prenotazione o un ordine a distanza, vengono raccolti il tuo nome e il tuo telefono per gestirlo e per contattarti se necessario.',
+    basisH: 'Base giuridica',
+    basis: {
+      rgpd: 'Gestire il tuo ordine o la tua prenotazione, ossia il rapporto che richiedi al locale (art. 6.1.b GDPR).',
+      arco: 'Gestire il tuo ordine o la tua prenotazione e il tuo consenso al momento dell’invio del modulo.',
+      co: 'Inviando il modulo, autorizzi in modo preventivo, espresso e informato il trattamento dei tuoi dati (nome e telefono) per gestire il tuo ordine o la tua prenotazione. Puoi revocare l’autorizzazione in qualsiasi momento.',
+      pe: 'Inviando il modulo, dai il tuo consenso libero, preventivo, espresso e informato al trattamento dei tuoi dati (nome e telefono) per gestire il tuo ordine o la tua prenotazione.',
+      us: 'Usiamo i tuoi dati solo per gestire il tuo ordine o la tua prenotazione.',
+      ve: 'Usiamo i tuoi dati solo per gestire il tuo ordine o la tua prenotazione.'
+    },
+    recH: 'Destinatari',
+    rec: 'I dati sono ospitati sulla piattaforma SERF, che agisce come responsabile del trattamento per conto del locale, e presso i fornitori di infrastruttura che questa utilizza. Non vengono venduti né ceduti a terzi, salvo obbligo di legge. Se paghi con carta, il pagamento è elaborato da Stripe nell’account del locale; SERF non riceve né conserva i dati della tua carta.',
+    retH: 'Conservazione', ret: 'Il tuo nome e il tuo telefono vengono eliminati automaticamente dopo 60 giorni.',
+    rightsH: 'I tuoi diritti',
+    rights: {
+      rgpd: 'Puoi chiedere l’accesso, la rettifica, la cancellazione, l’opposizione, la limitazione o la portabilità dei tuoi dati scrivendo al contatto indicato sopra.',
+      arco: 'Puoi esercitare i tuoi diritti ARCO (accesso, rettifica, cancellazione e opposizione) scrivendo al contatto indicato sopra.',
+      co: 'Come titolare, puoi conoscere, aggiornare, rettificare e cancellare i tuoi dati e revocare l’autorizzazione scrivendo al contatto indicato sopra.',
+      us: 'Puoi chiedere al locale di informarti sui dati che ha su di te e di cancellarli scrivendo al contatto indicato sopra. A seconda dello Stato di residenza, la legge può riconoscerti diritti ulteriori.',
+      ve: 'Puoi chiedere al locale di informarti sui dati che ha su di te e di correggerli o cancellarli scrivendo al contatto indicato sopra. La Costituzione venezuelana riconosce il diritto di habeas data (art. 28).'
+    },
+    auth: 'Se non vieni assistito correttamente, puoi presentare reclamo a ',
+    usAuth: 'Se non sei soddisfatto della risposta, puoi rivolgerti al procuratore generale (attorney general) del tuo Stato.'
+  }
+};
+(async () => {
+  const p = new URLSearchParams(location.search), slug = p.get('v'), ql = p.get('l');
+  const sb = supabase.createClient(CFG.url, CFG.key);
+  const { data: v } = slug ? await sb.from('venues').select('name,legal_name,legal_tax_id,legal_address,legal_email,country,default_language').eq('slug', slug).maybeSingle() : { data: null };
+  if (!v) { m.replaceChildren(h('p', {}, 'Venue not found / Local no encontrado.')); return; }
+  const country = MAP[v.country] ? v.country : 'ES';
+  const lang = S[ql] ? ql : (S[v.default_language] ? v.default_language : 'en');
+  const T = S[lang], [bk, rk] = MAP[country];
+  document.documentElement.lang = lang;
+  const who = [v.legal_name || v.name, v.legal_tax_id ? 'ID ' + v.legal_tax_id : null, v.legal_address || null].filter(Boolean).join(', ');
+  const auth = AUTH[country];
+  const authLine = auth ? h('p', {}, T.auth, auth[1] ? h('a', {href: auth[1], target:'_blank', rel:'noopener'}, auth[0]) : auth[0], '.') : (country === 'US' ? h('p', {}, T.usAuth) : null);
+  const link = (l, n) => h('a', {href: '?v=' + encodeURIComponent(slug) + '&l=' + l}, n);
+  m.replaceChildren(
+    h('div', {class:'langs'}, link('es', 'Español'), link('en', 'English'), link('it', 'Italiano')),
+    h('h1', {}, T.title), h('p', {class:'mut'}, v.name),
+    h('h2', {}, T.respH), h('p', {}, who + '. ' + T.contact + ': ' + (v.legal_email || T.pend) + '.'),
+    h('h2', {}, T.whatH), h('p', {}, T.what),
+    h('h2', {}, T.basisH), h('p', {}, T.basis[bk]),
+    h('h2', {}, T.recH), h('p', {}, T.rec),
+    h('h2', {}, T.retH), h('p', {}, T.ret),
+    h('h2', {}, T.rightsH), h('p', {}, T.rights[rk]), ...(authLine ? [authLine] : []));
+})();
+</script>
+</body>
+</html>

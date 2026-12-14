@@ -1,0 +1,10 @@
+id,venue_id,table_id,table_label,order_type,status,payment_method,payment_status,customer_name,customer_phone,notes,language,total,created_at,stock_deducted
+174ec0e5-6b2e-4d6d-bde4-cfc6db9ca153,3acde810-3bd5-453a-94db-a50b677bc939,ee8a4713-c0ab-454f-a2d1-5aadeaa2f33d,1,dine_in,served,cash,pending,,,Test,es,20.00,2026-12-01 22:29:01.656598+00,true
+1d68b405-1ed6-40d5-a9d7-54cca12b7cfe,3acde810-3bd5-453a-94db-a50b677bc939,ee8a4713-c0ab-454f-a2d1-5aadeaa2f33d,1,dine_in,new,cash,pending,,,,es,20.00,2026-11-26 21:25:28.890525+00,false
+3ed6fbcf-114d-424f-a685-442f77bcf3bb,3acde810-3bd5-453a-94db-a50b677bc939,ee8a4713-c0ab-454f-a2d1-5aadeaa2f33d,1,dine_in,served,cash,pending,,,Sin cebolla,es,10.00,2026-11-30 18:51:59.312008+00,true
+4404b585-9d3d-4ce2-aad9-26d9cb32721f,e723d840-5523-4a8d-b01e-4cac2aed6f4c,298d26df-ba92-4562-8c66-3b0eef77af46,1,dine_in,served,cash,pending,,,,es,11.20,2026-11-20 21:50:02.924959+00,true
+57161963-f0d7-4607-bc8e-e40775e93086,e723d840-5523-4a8d-b01e-4cac2aed6f4c,298d26df-ba92-4562-8c66-3b0eef77af46,1,dine_in,new,cash,paid,,,,es,1.50,2026-11-20 22:00:05.118145+00,false
+7462b3ba-dd32-4084-883d-72793034f43d,e723d840-5523-4a8d-b01e-4cac2aed6f4c,298d26df-ba92-4562-8c66-3b0eef77af46,1,dine_in,new,cash,pending,,,,es,16.00,2026-11-20 22:21:19.444222+00,false
+d0d4e53a-29f3-4957-b48a-8ec58b14e6d9,3acde810-3bd5-453a-94db-a50b677bc939,ee8a4713-c0ab-454f-a2d1-5aadeaa2f33d,1,dine_in,served,cash,pending,,,,es,10.00,2026-11-23 21:57:59.859104+00,true
+e72a9bcd-7ffd-44a9-bf02-59d9d04b577b,e723d840-5523-4a8d-b01e-4cac2aed6f4c,298d26df-ba92-4562-8c66-3b0eef77af46,1,dine_in,served,cash,pending,,,,es,4.40,2026-11-20 21:36:15.281996+00,true
+f0ebc168-b692-4217-8c92-67139b66986f,e723d840-5523-4a8d-b01e-4cac2aed6f4c,298d26df-ba92-4562-8c66-3b0eef77af46,1,dine_in,new,cash,pending,,,,es,10.00,2026-11-20 22:34:02.240912+00,false

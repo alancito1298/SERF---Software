@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+:root {
+  --serf-primary: #1f6feb;
+  --serf-on-primary: #ffffff;
+  --serf-bg: #f4f3f0;
+  --serf-card: #ffffff;
+  --serf-fg: #1c1b1a;
+  --serf-mut: #6a6862;
+  --serf-line: #e3e0da;
+  --serf-ok: #1a7f4b;
+  --serf-bad: #b42318;
+}
+
+@theme inline {
+  --color-background: var(--serf-bg);
+  --color-foreground: var(--serf-fg);
+}
+
+body {
+  background: var(--serf-bg);
+  color: var(--serf-fg);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
