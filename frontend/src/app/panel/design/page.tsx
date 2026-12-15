@@ -112,6 +112,9 @@ export default function DesignPage() {
 
             <div className="space-y-1.5">
               <label className="block text-sm font-medium">Logotipo</label>
+              <p className="text-xs text-[var(--serf-mut)]">
+                Recomendado: 320 × 320 px (PNG o WebP con fondo transparente).
+              </p>
               <Input type="file" accept="image/*" onChange={handleLogoFile} />
               {logo ? (
                 <div className="flex items-center gap-3 pt-1">
@@ -126,6 +129,10 @@ export default function DesignPage() {
 
             <div className="space-y-1.5">
               <label className="block text-sm font-medium">Imagen de portada</label>
+              <p className="text-xs text-[var(--serf-mut)]">
+                Tamaño recomendado: <strong>1200 × 400 px</strong> (formato horizontal 3:1, JPG, PNG o
+                WebP). Se ajustará automáticamente al ancho de la cabecera.
+              </p>
               <Input type="file" accept="image/*" onChange={handleCoverFile} />
               {coverSrc ? (
                 <div className="flex items-center gap-3 pt-1">

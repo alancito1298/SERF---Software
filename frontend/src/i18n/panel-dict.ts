@@ -34,6 +34,7 @@ export interface PanelDictionary {
     delete: string;
     add: string;
     close: string;
+    back: string;
     installApp: string;
     cash: string;
     card: string;
@@ -86,6 +87,7 @@ export const PANEL_DICT: Record<PanelLanguage, PanelDictionary> = {
       delete: 'Borrar',
       add: 'Añadir',
       close: 'Cerrar',
+      back: 'Atrás',
       installApp: 'Instalar app',
       cash: 'Efectivo',
       card: 'Tarjeta',
@@ -136,6 +138,7 @@ export const PANEL_DICT: Record<PanelLanguage, PanelDictionary> = {
       delete: 'Delete',
       add: 'Add',
       close: 'Close',
+      back: 'Back',
       installApp: 'Install app',
       cash: 'Cash',
       card: 'Card',
@@ -186,6 +189,7 @@ export const PANEL_DICT: Record<PanelLanguage, PanelDictionary> = {
       delete: 'Elimina',
       add: 'Aggiungi',
       close: 'Chiudi',
+      back: 'Indietro',
       installApp: 'Installa app',
       cash: 'Contanti',
       card: 'Carta',

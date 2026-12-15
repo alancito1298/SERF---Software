@@ -101,8 +101,17 @@ export function PanelShell({ children }: { children: ReactNode }) {
 
           <nav
             aria-label="Secciones del panel"
-            className="flex w-full gap-1.5 overflow-x-auto pt-1 pb-0.5"
+            className="flex w-full items-center gap-1.5 overflow-x-auto pt-1 pb-0.5"
           >
+            <button
+              type="button"
+              onClick={() => router.back()}
+              aria-label={dict.common.back}
+              className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--serf-line)] bg-[var(--serf-bg)] px-2.5 py-1.5 text-sm font-medium text-[var(--serf-fg)] transition hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
+            >
+              <span aria-hidden="true">←</span>
+              <span>{dict.common.back}</span>
+            </button>
             {tabs.map((tab) => {
               const active = pathname === tab.href;
               return (
